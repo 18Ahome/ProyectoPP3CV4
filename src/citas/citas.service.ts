@@ -523,23 +523,23 @@ export class CitasService {
       ignorarCitaId: cita.id,
     });
 
-    const fechaAnteriorStr = this.formatearFechaHoraLocal(
+const fechaAnteriorStr = this.formatearFechaHoraLocal(
       new Date(cita.fechaHora),
     );
 
-    cita.fechaHora = nuevaFecha;
-    cita.doctorId = nuevoDoctorId;
-    cita.consultorioId = nuevoConsultorioId;
-    cita.estado = EstadoCita.PROGRAMADA;
-    cita.tipoCancelacion = eraCanceladaMedico
-      ? 'reagendada_tras_ausencia'
-      : 'reagendada_por_paciente';
-    cita.estadoReubicacion = 'reagendada_por_paciente';
-    cita.motivoCancelacion = eraCanceladaMedico
-      ? `Reagendada tras ausencia médica (Antes: ${fechaAnteriorStr})`
-      : `Reagendada por el paciente (Antes: ${fechaAnteriorStr})`;
-
-    await this.citasRepository.save(cita);
+    await this.citasRepository.update(cita.id, {
+      fechaHora: nuevaFecha,
+      doctorId: nuevoDoctorId,
+      consultorioId: nuevoConsultorioId,
+      estado: EstadoCita.PROGRAMADA,
+      tipoCancelacion: eraCanceladaMedico
+        ? 'reagendada_tras_ausencia'
+        : 'reagendada_por_paciente',
+      estadoReubicacion: 'reagendada_por_paciente',
+      motivoCancelacion: eraCanceladaMedico
+        ? `Reagendada tras ausencia médica (Antes: ${fechaAnteriorStr})`
+        : `Reagendada por el paciente (Antes: ${fechaAnteriorStr})`,
+    });
 
     // Cerrar notificaciones asociadas a esta cita
     await this.notificacionesRepository.update(
