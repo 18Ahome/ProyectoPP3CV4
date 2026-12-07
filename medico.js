@@ -133,15 +133,28 @@ async function cargarCatalogos() {
       `<option value="${miDoc.usuarioId}">${miDoc.usuario.nombre} ${miDoc.usuario.apellidoPaterno} (${miDoc.especialidad})</option>`;
   }
 
-  const grupos = {};
-  for (const c of listaConsultoriosCache) {
-    const esp = c.especialidad || 'Medicina General';
-    if (!grupos[esp]) grupos[esp] = [];
-    grupos[esp].push(c);
+  // Filtrar solo los consultorios asignados al médico con sesión activa
+  const idMedicoActivo = usuarioActual?.id || miDoc?.usuarioId;
+  const misConsultorios = idMedicoActivo
+    ? listaConsultoriosCache.filter((c) =>
+        (c.doctoresAsignados || []).some((d) => d.usuarioId === idMedicoActivo)
+      )
+    : listaConsultoriosCache;
+
+  const selectConsultorio = document.getElementById('selectConsultorio');
+  if (misConsultorios.length === 0) {
+    selectConsultorio.innerHTML = '<option value="">No tienes consultorios asignados</option>';
+  } else {
+    const grupos = {};
+    for (const c of misConsultorios) {
+      const esp = c.especialidad || 'Medicina General';
+      if (!grupos[esp]) grupos[esp] = [];
+      grupos[esp].push(c);
+    }
+    selectConsultorio.innerHTML = Object.keys(grupos)
+      .map((esp) => `<optgroup label="🩺 ${esp}">${grupos[esp].map((c) => `<option value="${c.id}">${c.numero} (${c.ubicacionPiso})</option>`).join('')}</optgroup>`)
+      .join('');
   }
-  document.getElementById('selectConsultorio').innerHTML = Object.keys(grupos)
-    .map((esp) => `<optgroup label="🩺 ${esp}">${grupos[esp].map((c) => `<option value="${c.id}">${c.numero} (${c.ubicacionPiso})</option>`).join('')}</optgroup>`)
-    .join('');
 
   actualizarInfoConsultorioCita();
 }
@@ -149,13 +162,25 @@ async function cargarCatalogos() {
 function actualizarInfoConsultorioCita() {
   const consultorioId = document.getElementById('selectConsultorio').value;
   const consultorio = listaConsultoriosCache.find((c) => c.id === consultorioId);
-  if (!consultorio) return;
+  const infoBox = document.getElementById('infoHorarioConsultorio');
+  const selectDoc = document.getElementById('selectDoctor');
+
+  if (!consultorio) {
+    if (infoBox) infoBox.innerHTML = 'No tienes consultorios asignados actualmente.';
+    if (selectDoc) selectDoc.innerHTML = '<option value="">Sin médico disponible</option>';
+    return;
+  }
 
   const doctores = (consultorio.doctoresAsignados || []).filter(
     (d) => (d.especialidad || '').trim() === (consultorio.especialidad || '').trim()
   );
 
-  document.getElementById('infoHorarioConsultorio').innerHTML = `
+  // Dejar únicamente al médico con sesión activa en el selector
+  const doctoresPropios = usuarioActual?.id
+    ? doctores.filter((d) => d.usuarioId === usuarioActual.id)
+    : doctores;
+
+  infoBox.innerHTML = `
     <strong>📌 Especialidad:</strong> ${consultorio.especialidad}<br>
     <strong>🕒 Horario de atención:</strong> ${formatearHorarios(consultorio.horarios)}<br>
     <strong>🩺 Médicos asignados:</strong> ${
@@ -165,9 +190,9 @@ function actualizarInfoConsultorioCita() {
     }
   `;
 
-  document.getElementById('selectDoctor').innerHTML =
-    doctores.length > 0
-      ? doctores
+  selectDoc.innerHTML =
+    doctoresPropios.length > 0
+      ? doctoresPropios
           .map((d) => `<option value="${d.usuarioId}">${d.usuario.nombre} ${d.usuario.apellidoPaterno} - ${d.especialidad}</option>`)
           .join('')
       : '<option value="">Sin médico disponible</option>';
