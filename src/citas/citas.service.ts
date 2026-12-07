@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Not } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   Cita,
   EstadoCita,
@@ -23,6 +23,7 @@ import {
   CancelarBloqueDoctorDto,
   CancelarCitaDoctorDto,
   ResponderReubicacionDto,
+  ReagendarCitaPacienteDto,
 } from './dto/create-cita.dto';
 import { UpdateCitaDto } from './dto/update-cita.dto';
 
@@ -65,7 +66,7 @@ export class CitasService {
     return `${anio}-${mes}-${dia} ${hrs}:${min}`;
   }
 
-// Regla de Negocio (RN-03): Toda cita 'programada' cuenta con 30 minutos de tolerancia/atención
+  // Regla de Negocio (RN-03): Toda cita 'programada' cuenta con 30 minutos de tolerancia/atención
   // a partir de su hora de inicio antes de cerrarse automáticamente por inasistencia.
   private async cerrarCitasVencidas(): Promise<void> {
     const ahora = new Date();
@@ -89,6 +90,172 @@ export class CitasService {
         await this.citasRepository.save(cita);
       }
     }
+  }
+
+  // Validación centralizada de fecha, bloque de 30 min, especialidad, horario, turno, bloqueos y empalmes
+  private async validarDisponibilidadSlot(params: {
+    fechaCita: Date;
+    pacienteId: string;
+    doctorId: string;
+    consultorioId: string;
+    ignorarCitaId?: string;
+    validarEdadPediatria?: boolean;
+  }): Promise<{
+    paciente: Paciente;
+    consultorio: Consultorio;
+    doctor: PersonalSalud;
+  }> {
+    const {
+      fechaCita,
+      pacienteId,
+      doctorId,
+      consultorioId,
+      ignorarCitaId,
+      validarEdadPediatria = true,
+    } = params;
+
+    if (isNaN(fechaCita.getTime())) {
+      throw new BadRequestException('Fecha y hora de la cita inválidas.');
+    }
+
+    const ahora = new Date();
+    if (fechaCita <= ahora) {
+      throw new BadRequestException(
+        'No se pueden agendar o reagendar citas en fechas u horarios pasados.',
+      );
+    }
+
+    if (fechaCita.getMinutes() % 30 !== 0) {
+      throw new BadRequestException(
+        'Las citas solo pueden programarse en bloques exactos de 30 minutos (:00 o :30).',
+      );
+    }
+
+    const paciente = await this.pacientesRepository.findOne({
+      where: { usuarioId: pacienteId },
+    });
+    if (!paciente) {
+      throw new NotFoundException('Paciente no encontrado.');
+    }
+
+    const consultorio = await this.consultoriosRepository.findOne({
+      where: { id: consultorioId },
+    });
+    if (!consultorio) {
+      throw new NotFoundException('Consultorio no encontrado.');
+    }
+
+    const doctor = await this.personalSaludRepository.findOne({
+      where: { usuarioId: doctorId },
+    });
+    if (!doctor) {
+      throw new NotFoundException('Médico no encontrado.');
+    }
+
+    if (
+      (doctor.especialidad || '').trim().toLowerCase() !==
+      (consultorio.especialidad || '').trim().toLowerCase()
+    ) {
+      throw new BadRequestException(
+        'La especialidad del médico seleccionado no coincide con la especialidad del consultorio.',
+      );
+    }
+
+    // Regla: Pediatría exclusiva para menores de 18 años
+    if (
+      validarEdadPediatria &&
+      ((consultorio.especialidad || '').trim().toLowerCase() === 'pediatría' ||
+        (consultorio.especialidad || '').trim().toLowerCase() === 'pediatria')
+    ) {
+      const fechaNac = new Date(`${paciente.fechaNacimiento}T00:00:00`);
+      let edad = ahora.getFullYear() - fechaNac.getFullYear();
+      const m = ahora.getMonth() - fechaNac.getMonth();
+      if (m < 0 || (m === 0 && ahora.getDate() < fechaNac.getDate())) {
+        edad--;
+      }
+      if (edad >= 18) {
+        throw new BadRequestException(
+          `Regla de atención: La especialidad de Pediatría es exclusiva para menores de 18 años (Edad registrada del paciente: ${edad} años).`,
+        );
+      }
+    }
+
+    // Validar día y horario laboral del consultorio
+    const diaSemanaCita = this.obtenerDiaSemanaISO(fechaCita);
+    const horariosConsultorio = await this.horariosRepository.find({
+      where: { consultorioId, diaSemana: diaSemanaCita },
+    });
+    if (horariosConsultorio.length === 0) {
+      throw new BadRequestException(
+        'El consultorio seleccionado no labora en ese día de la semana.',
+      );
+    }
+
+    const horaCitaHHMM = this.formatearHoraHHMM(fechaCita);
+    const dentroHorarioConsultorio = horariosConsultorio.some((h) => {
+      const ini = h.horaInicio.slice(0, 5);
+      const fin = h.horaFin.slice(0, 5);
+      return horaCitaHHMM >= ini && horaCitaHHMM < fin;
+    });
+    if (!dentroHorarioConsultorio) {
+      throw new BadRequestException(
+        'La hora seleccionada está fuera del horario de atención del consultorio.',
+      );
+    }
+
+    // Validar turno individual del médico
+    let inicioTurnoDoc = doctor.horaInicioTurno
+      ? doctor.horaInicioTurno.slice(0, 5)
+      : '08:00';
+    let finTurnoDoc = doctor.horaFinTurno
+      ? doctor.horaFinTurno.slice(0, 5)
+      : '16:00';
+    if (inicioTurnoDoc >= finTurnoDoc) {
+      inicioTurnoDoc = '08:00';
+      finTurnoDoc = '16:00';
+    }
+
+    if (horaCitaHHMM < inicioTurnoDoc || horaCitaHHMM >= finTurnoDoc) {
+      throw new BadRequestException(
+        `El médico seleccionado solo atiende en el turno de ${inicioTurnoDoc} a ${finTurnoDoc} hrs.`,
+      );
+    }
+
+    // Validar bloqueos de agenda del médico
+    const finCita = new Date(fechaCita.getTime() + 30 * 60000);
+    const bloqueosDoctor = await this.bloqueosRepository.find({
+      where: { doctorId },
+    });
+    const estaBloqueado = bloqueosDoctor.some((b) => {
+      const ini = new Date(b.fechaInicio);
+      const fin = new Date(b.fechaFin);
+      return fechaCita < fin && finCita > ini;
+    });
+    if (estaBloqueado) {
+      throw new ConflictException(
+        'El médico tiene bloqueado ese horario en su agenda.',
+      );
+    }
+
+    // Validar empalmes con otras citas activas
+    const citasExistentes = await this.citasRepository.find({
+      where: [{ estado: EstadoCita.PROGRAMADA }, { estado: EstadoCita.EN_CURSO }],
+    });
+    const conflicto = citasExistentes.find(
+      (c) =>
+        c.id !== ignorarCitaId &&
+        new Date(c.fechaHora).getTime() === fechaCita.getTime() &&
+        (c.doctorId === doctorId ||
+          c.consultorioId === consultorioId ||
+          c.pacienteId === pacienteId),
+    );
+    if (conflicto) {
+      throw new ConflictException(
+        'Ya existe una cita programada en ese horario para el médico, consultorio o paciente.',
+      );
+    }
+
+    return { paciente, consultorio, doctor };
   }
 
   // 1. Generar bloques de 30 min cruzando Horario del Consultorio + Turno Individual del Médico
@@ -125,7 +292,6 @@ export class CitasService {
       ? doctor.horaFinTurno.slice(0, 5)
       : '16:00';
 
-    // Si algún registro antiguo tenía turno 08:00 a 08:00, usar horario estándar 08:00 a 16:00
     if (inicioTurnoDoc >= finTurnoDoc) {
       inicioTurnoDoc = '08:00';
       finTurnoDoc = '16:00';
@@ -223,52 +389,20 @@ export class CitasService {
     return slots;
   }
 
-  // 2. Agendar Cita con cierre previo de vencidas, Créditos, Límite de 2 Citas vigentes y Pediatría
+  // 2. Agendar Cita con cierre previo de vencidas, límite de 2 citas vigentes y Pediatría
   async agendarCita(createCitaDto: CreateCitaDto): Promise<Cita> {
     await this.cerrarCitasVencidas();
 
     const fechaCita = new Date(createCitaDto.fechaHora);
-    if (isNaN(fechaCita.getTime())) {
-      throw new BadRequestException('Fecha y hora de la cita inválidas.');
-    }
+    await this.validarDisponibilidadSlot({
+      fechaCita,
+      pacienteId: createCitaDto.pacienteId,
+      doctorId: createCitaDto.doctorId,
+      consultorioId: createCitaDto.consultorioId,
+    });
 
+    // Límite máximo de 2 citas activas vigentes (futuras) por paciente
     const ahora = new Date();
-    if (fechaCita <= ahora) {
-      throw new BadRequestException(
-        'No se pueden agendar citas en fechas u horarios pasados.',
-      );
-    }
-
-    const paciente = await this.pacientesRepository.findOne({
-      where: { usuarioId: createCitaDto.pacienteId },
-    });
-    if (!paciente) {
-      throw new NotFoundException('Paciente no encontrado.');
-    }
-
-    const consultorio = await this.consultoriosRepository.findOne({
-      where: { id: createCitaDto.consultorioId },
-    });
-    if (!consultorio) {
-      throw new NotFoundException('Consultorio no encontrado.');
-    }
-
-    const doctor = await this.personalSaludRepository.findOne({
-      where: { usuarioId: createCitaDto.doctorId },
-    });
-    if (!doctor) {
-      throw new NotFoundException('Médico no encontrado.');
-    }
-
-    // Regla A: Validar Créditos de Confianza
-    const creditosActuales = paciente.creditosConfianza ?? 100;
-    if (creditosActuales <= 0) {
-      throw new BadRequestException(
-        'Has agotado tus Créditos de Confianza (0 pts) por cancelaciones tardías o inasistencias. Acude a ventanilla para reactivar tu cuenta.',
-      );
-    }
-
-    // Regla B: Límite máximo de 2 citas activas vigentes (futuras) por paciente
     const todasDelPaciente = await this.citasRepository.find({
       where: {
         pacienteId: createCitaDto.pacienteId,
@@ -284,95 +418,6 @@ export class CitasService {
       );
     }
 
-    // Regla C: Pediatría exclusiva para menores de 18 años
-    if (
-      (consultorio.especialidad || '').trim().toLowerCase() === 'pediatría' ||
-      (consultorio.especialidad || '').trim().toLowerCase() === 'pediatria'
-    ) {
-      const fechaNac = new Date(`${paciente.fechaNacimiento}T00:00:00`);
-      let edad = ahora.getFullYear() - fechaNac.getFullYear();
-      const m = ahora.getMonth() - fechaNac.getMonth();
-      if (m < 0 || (m === 0 && ahora.getDate() < fechaNac.getDate())) {
-        edad--;
-      }
-      if (edad >= 18) {
-        throw new BadRequestException(
-          `Regla de atención: La especialidad de Pediatría es exclusiva para menores de 18 años (Edad registrada del paciente: ${edad} años).`,
-        );
-      }
-    }
-
-    // Validar que la hora esté dentro del horario de apertura y cierre del consultorio
-    const diaSemanaCita = this.obtenerDiaSemanaISO(fechaCita);
-    const horariosConsultorio = await this.horariosRepository.find({
-      where: { consultorioId: createCitaDto.consultorioId, diaSemana: diaSemanaCita },
-    });
-    if (horariosConsultorio.length === 0) {
-      throw new BadRequestException('El consultorio seleccionado no labora en ese día de la semana.');
-    }
-
-    const horaCitaHHMM = this.formatearHoraHHMM(fechaCita);
-    const dentroHorarioConsultorio = horariosConsultorio.some((h) => {
-      const ini = h.horaInicio.slice(0, 5);
-      const fin = h.horaFin.slice(0, 5);
-      return horaCitaHHMM >= ini && horaCitaHHMM < fin;
-    });
-    if (!dentroHorarioConsultorio) {
-      throw new BadRequestException(
-        'La hora seleccionada está fuera del horario de atención del consultorio.',
-      );
-    }
-
-    // Regla D: Validar horario individual del médico
-    const horaSolicitada = this.formatearHoraHHMM(fechaCita);
-    let inicioTurnoDoc = doctor.horaInicioTurno
-      ? doctor.horaInicioTurno.slice(0, 5)
-      : '08:00';
-    let finTurnoDoc = doctor.horaFinTurno
-      ? doctor.horaFinTurno.slice(0, 5)
-      : '16:00';
-    if (inicioTurnoDoc >= finTurnoDoc) {
-      inicioTurnoDoc = '08:00';
-      finTurnoDoc = '16:00';
-    }
-
-    if (horaSolicitada < inicioTurnoDoc || horaSolicitada >= finTurnoDoc) {
-      throw new BadRequestException(
-        `El médico seleccionado solo atiende en el turno de ${inicioTurnoDoc} a ${finTurnoDoc} hrs.`,
-      );
-    }
-
-    const finCita = new Date(fechaCita.getTime() + 30 * 60000);
-    const bloqueosDoctor = await this.bloqueosRepository.find({
-      where: { doctorId: createCitaDto.doctorId },
-    });
-    const estaBloqueado = bloqueosDoctor.some((b) => {
-      const ini = new Date(b.fechaInicio);
-      const fin = new Date(b.fechaFin);
-      return fechaCita < fin && finCita > ini;
-    });
-    if (estaBloqueado) {
-      throw new ConflictException(
-        'El médico tiene bloqueado ese horario en su agenda.',
-      );
-    }
-
-    const citasExistentes = await this.citasRepository.find({
-      where: { estado: EstadoCita.PROGRAMADA },
-    });
-    const conflicto = citasExistentes.find(
-      (c) =>
-        new Date(c.fechaHora).getTime() === fechaCita.getTime() &&
-        (c.doctorId === createCitaDto.doctorId ||
-          c.consultorioId === createCitaDto.consultorioId ||
-          c.pacienteId === createCitaDto.pacienteId),
-    );
-    if (conflicto) {
-      throw new ConflictException(
-        'Ya existe una cita programada en ese horario para el médico, consultorio o paciente.',
-      );
-    }
-
     const nuevaCita = this.citasRepository.create({
       pacienteId: createCitaDto.pacienteId,
       doctorId: createCitaDto.doctorId,
@@ -385,6 +430,139 @@ export class CitasService {
     return (await this.citasRepository.findOne({
       where: { id: guardada.id },
     }))!;
+  }
+
+  // 2B. Reagendado por el Paciente (tras cancelación por bloques/ausencia médica o cita programada >24h)
+  async reagendarCitaPorPaciente(id: string, dto: ReagendarCitaPacienteDto) {
+    await this.cerrarCitasVencidas();
+
+    const cita = await this.citasRepository.findOne({ where: { id } });
+    if (!cita) {
+      throw new NotFoundException('Cita no encontrada.');
+    }
+
+    const ahora = new Date();
+    const eraCanceladaMedico = cita.estado === EstadoCita.CANCELADA_MEDICO;
+
+    if (eraCanceladaMedico) {
+      if (cita.estadoReubicacion === 'reagendada_por_paciente') {
+        throw new BadRequestException(
+          'Esta cita ya fue reagendada anteriormente.',
+        );
+      }
+
+      const programadasPaciente = await this.citasRepository.find({
+        where: {
+          pacienteId: cita.pacienteId,
+          estado: EstadoCita.PROGRAMADA,
+        },
+      });
+      const vigentes = programadasPaciente.filter(
+        (c) => new Date(c.fechaHora) > ahora,
+      );
+      if (vigentes.length >= 2) {
+        throw new BadRequestException(
+          'Límite alcanzado: Ya tienes 2 citas activas programadas. Cancela o concluye una antes de reagendar esta cita.',
+        );
+      }
+    } else if (cita.estado === EstadoCita.PROGRAMADA) {
+      const fechaActual = new Date(cita.fechaHora);
+      const horasAnticipacion =
+        (fechaActual.getTime() - ahora.getTime()) / (1000 * 60 * 60);
+      if (horasAnticipacion <= 24) {
+        throw new BadRequestException(
+          'Solo puedes reagendar una cita programada con más de 24 horas de anticipación.',
+        );
+      }
+    } else {
+      throw new BadRequestException(
+        'Solo se pueden reagendar citas programadas (>24h) o canceladas por ausencia médica.',
+      );
+    }
+
+    const nuevoConsultorioId = dto.consultorioId || cita.consultorioId;
+    const nuevoDoctorId = dto.doctorId || cita.doctorId;
+    const nuevaFecha = new Date(dto.nuevaFechaHora);
+
+    // Regla de negocio: al reagendar solo se permite la misma especialidad médica
+    const consultorioOriginal = await this.consultoriosRepository.findOne({
+      where: { id: cita.consultorioId },
+    });
+    const consultorioDestino = await this.consultoriosRepository.findOne({
+      where: { id: nuevoConsultorioId },
+    });
+    if (!consultorioDestino) {
+      throw new NotFoundException('Consultorio destino no encontrado.');
+    }
+    if (
+      consultorioOriginal &&
+      (consultorioOriginal.especialidad || '').trim().toLowerCase() !==
+        (consultorioDestino.especialidad || '').trim().toLowerCase()
+    ) {
+      throw new BadRequestException(
+        `Solo puedes reagendar dentro de la misma especialidad (${consultorioOriginal.especialidad}). Puedes elegir otro consultorio o médico de esa misma área.`,
+      );
+    }
+
+    if (
+      !eraCanceladaMedico &&
+      nuevaFecha.getTime() === new Date(cita.fechaHora).getTime() &&
+      nuevoDoctorId === cita.doctorId &&
+      nuevoConsultorioId === cita.consultorioId
+    ) {
+      throw new BadRequestException(
+        'Debes seleccionar una fecha, horario o consultorio diferente al de tu cita actual.',
+      );
+    }
+
+    await this.validarDisponibilidadSlot({
+      fechaCita: nuevaFecha,
+      pacienteId: cita.pacienteId,
+      doctorId: nuevoDoctorId,
+      consultorioId: nuevoConsultorioId,
+      ignorarCitaId: cita.id,
+    });
+
+    const fechaAnteriorStr = this.formatearFechaHoraLocal(
+      new Date(cita.fechaHora),
+    );
+
+    cita.fechaHora = nuevaFecha;
+    cita.doctorId = nuevoDoctorId;
+    cita.consultorioId = nuevoConsultorioId;
+    cita.estado = EstadoCita.PROGRAMADA;
+    cita.tipoCancelacion = eraCanceladaMedico
+      ? 'reagendada_tras_ausencia'
+      : 'reagendada_por_paciente';
+    cita.estadoReubicacion = 'reagendada_por_paciente';
+    cita.motivoCancelacion = eraCanceladaMedico
+      ? `Reagendada tras ausencia médica (Antes: ${fechaAnteriorStr})`
+      : `Reagendada por el paciente (Antes: ${fechaAnteriorStr})`;
+
+    await this.citasRepository.save(cita);
+
+    // Cerrar notificaciones asociadas a esta cita
+    await this.notificacionesRepository.update(
+      { citaId: cita.id, leida: false },
+      { leida: true, requiereConfirmacion: false },
+    );
+    if (dto.notificacionId) {
+      await this.notificacionesRepository.update(dto.notificacionId, {
+        leida: true,
+        requiereConfirmacion: false,
+      });
+    }
+
+    const citaActualizada = (await this.citasRepository.findOne({
+      where: { id: cita.id },
+    }))!;
+
+    return {
+      mensaje: eraCanceladaMedico
+        ? '¡Cita reagendada exitosamente tras la ausencia médica!'
+        : '¡Cita reagendada exitosamente!',
+      cita: citaActualizada,
+    };
   }
 
   async obtenerTodas(): Promise<Cita[]> {
@@ -414,16 +592,21 @@ export class CitasService {
     });
   }
 
-async registrarDiagnostico(
+  async registrarDiagnostico(
     id: string,
     updateCitaDto: UpdateCitaDto,
   ): Promise<Cita> {
+    await this.cerrarCitasVencidas();
+
     const cita = await this.citasRepository.findOne({ where: { id } });
     if (!cita) {
       throw new NotFoundException(`Cita con ID ${id} no encontrada`);
     }
 
-    if (cita.estado !== EstadoCita.PROGRAMADA && cita.estado !== EstadoCita.EN_CURSO) {
+    if (
+      cita.estado !== EstadoCita.PROGRAMADA &&
+      cita.estado !== EstadoCita.EN_CURSO
+    ) {
       throw new BadRequestException(
         'Solo se puede registrar el diagnóstico de una cita que esté programada o en curso.',
       );
@@ -431,7 +614,7 @@ async registrarDiagnostico(
 
     const ahora = new Date();
     const fechaHoraCita = new Date(cita.fechaHora);
-    const inicioPermitido = new Date(fechaHoraCita.getTime() - 10 * 60 * 1000); // 10 min de cortesía antes
+    const inicioPermitido = new Date(fechaHoraCita.getTime() - 10 * 60 * 1000);
 
     if (ahora < inicioPermitido) {
       const horaProgramada = this.formatearFechaHoraLocal(fechaHoraCita);
@@ -448,15 +631,18 @@ async registrarDiagnostico(
     }
 
     cita.diagnostico = diagLimpio;
-    cita.observaciones = updateCitaDto.observaciones?.trim() || 'Sin indicaciones adicionales';
+    cita.observaciones =
+      updateCitaDto.observaciones?.trim() || 'Sin indicaciones adicionales';
     cita.estado = EstadoCita.FINALIZADA;
 
     await this.citasRepository.save(cita);
     return (await this.citasRepository.findOne({ where: { id } }))!;
   }
 
-  // 3. Cancelación por el Paciente con descuento de Créditos de Confianza
+  // 3. Cancelación por el Paciente según tiempo de anticipación
   async cancelarCita(id: string) {
+    await this.cerrarCitasVencidas();
+
     const cita = await this.citasRepository.findOne({ where: { id } });
     if (!cita) {
       throw new NotFoundException('Cita no encontrada.');
@@ -470,51 +656,37 @@ async registrarDiagnostico(
 
     const ahora = new Date();
     const fechaCita = new Date(cita.fechaHora);
+    if (fechaCita <= ahora) {
+      throw new BadRequestException(
+        'No puedes cancelar una cita cuya hora de inicio ya comenzó o expiró.',
+      );
+    }
+
     const horasAnticipacion =
       (fechaCita.getTime() - ahora.getTime()) / (1000 * 60 * 60);
 
-    const paciente = await this.pacientesRepository.findOne({
-      where: { usuarioId: cita.pacienteId },
-    });
-
     let avisoRegla =
-      'Cita cancelada con más de 24 horas de anticipación. Horario liberado sin penalización en tus Créditos de Confianza.';
+      'Cita cancelada con más de 24 horas de anticipación. El horario fue liberado.';
 
     if (horasAnticipacion < 1) {
       cita.estado = EstadoCita.INASISTENCIA;
-      cita.tipoCancelacion = 'sancion_inasistencia';
+      cita.tipoCancelacion = 'cancelacion_menor_1h';
       cita.motivoCancelacion =
-        'Cancelación con menos de 1 hora de anticipación (-30 créditos)';
-
-      if (paciente) {
-        paciente.conteoSanciones = (paciente.conteoSanciones || 0) + 1;
-        paciente.creditosConfianza = Math.max(
-          0,
-          (paciente.creditosConfianza ?? 100) - 30,
-        );
-        await this.pacientesRepository.save(paciente);
-        avisoRegla = `Cancelación con menos de 1 hora: Se registró una sanción y se descontaron 30 Créditos de Confianza (Créditos restantes: ${paciente.creditosConfianza}).`;
-      }
+        'Cancelación con menos de 1 hora de anticipación (registrada como inasistencia)';
+      avisoRegla =
+        'Cita cancelada con menos de 1 hora de anticipación. Se registró como inasistencia.';
     } else if (horasAnticipacion <= 24) {
       cita.estado = EstadoCita.CANCELADA;
       cita.tipoCancelacion = 'cancelacion_tardia';
       cita.motivoCancelacion =
-        'Cancelación tardía entre 1 y 24 horas (-15 créditos)';
-
-      if (paciente) {
-        paciente.flagReincidencia = true;
-        paciente.conteoReincidencias = (paciente.conteoReincidencias || 0) + 1;
-        paciente.creditosConfianza = Math.max(
-          0,
-          (paciente.creditosConfianza ?? 100) - 15,
-        );
-        await this.pacientesRepository.save(paciente);
-        avisoRegla = `Cancelación entre 1 y 24 horas: Se registró reincidencia y se descontaron 15 Créditos de Confianza (Créditos restantes: ${paciente.creditosConfianza}).`;
-      }
+        'Cancelación realizada entre 1 y 24 horas antes de la cita';
+      avisoRegla =
+        'Cita cancelada entre 1 y 24 horas antes de la consulta. El horario fue liberado.';
     } else {
       cita.estado = EstadoCita.CANCELADA;
       cita.tipoCancelacion = 'liberacion_total';
-      cita.motivoCancelacion = 'Cancelada por el paciente con >24h de anticipación';
+      cita.motivoCancelacion =
+        'Cancelada por el paciente con >24h de anticipación';
     }
 
     await this.citasRepository.save(cita);
@@ -524,20 +696,40 @@ async registrarDiagnostico(
     };
   }
 
-  // 4. Cancelación o Reagendamiento por el Médico (Sin afectar créditos del paciente)
+  // 4. Cancelación o Reagendamiento por el Médico
   async cancelarCitaPorDoctor(id: string, dto: CancelarCitaDoctorDto) {
+    await this.cerrarCitasVencidas();
+
     const cita = await this.citasRepository.findOne({ where: { id } });
     if (!cita) throw new NotFoundException('Cita no encontrada.');
+
+    if (cita.estado !== EstadoCita.PROGRAMADA) {
+      throw new BadRequestException(
+        'Solo se pueden cancelar o reagendar citas que estén en estado programada.',
+      );
+    }
 
     const fechaAnterior = new Date(cita.fechaHora);
     const fechaAnteriorStr = this.formatearFechaHoraLocal(fechaAnterior);
 
-    // CASO A: El médico REAGENDA la cita a un nuevo horario (ej. por estudios pendientes)
-    // -> El horario anterior (ej. 13:00) NO se bloquea; queda LIBRE (DISPONIBLE) inmediatamente.
+    // CASO A: El médico REAGENDA la cita a un nuevo horario
     if (dto.reagendar && dto.nuevaFechaHora) {
       const nuevaFecha = new Date(dto.nuevaFechaHora);
+      if (nuevaFecha.getTime() === fechaAnterior.getTime()) {
+        throw new BadRequestException(
+          'El nuevo horario debe ser diferente al horario actual de la cita.',
+        );
+      }
 
-      // Si existía algún bloqueo accidental en el horario anterior, lo limpiamos para liberarlo
+      await this.validarDisponibilidadSlot({
+        fechaCita: nuevaFecha,
+        pacienteId: cita.pacienteId,
+        doctorId: cita.doctorId,
+        consultorioId: cita.consultorioId,
+        ignorarCitaId: cita.id,
+        validarEdadPediatria: false,
+      });
+
       await this.bloqueosRepository.delete({
         doctorId: cita.doctorId,
         fechaInicio: fechaAnterior,
@@ -555,7 +747,7 @@ async registrarDiagnostico(
         this.notificacionesRepository.create({
           pacienteId: cita.pacienteId,
           citaId: cita.id,
-          mensaje: `🩺 Tu médico reprogramó tu cita del ${fechaAnteriorStr} al nuevo horario ${nuevaFechaStr}. Motivo: "${dto.motivo}". Tus créditos de confianza están intactos. ¿Confirmas que puedes asistir?`,
+          mensaje: `🩺 Tu médico reprogramó tu cita del ${fechaAnteriorStr} al nuevo horario ${nuevaFechaStr}. Motivo: "${dto.motivo}". ¿Confirmas que puedes asistir?`,
           requiereConfirmacion: true,
         }),
       );
@@ -568,63 +760,95 @@ async registrarDiagnostico(
     }
 
     // CASO B: El médico CANCELA la cita por ausencia/urgencia sin reagendar
-    // -> Se bloquea ese slot de 30 min para que otro paciente no lo ocupe durante la ausencia del médico.
     const finBloqueo = new Date(fechaAnterior.getTime() + 30 * 60000);
-    await this.bloqueosRepository.save(
-      this.bloqueosRepository.create({
-        doctorId: cita.doctorId,
-        fechaInicio: fechaAnterior,
-        fechaFin: finBloqueo,
-        estado: 'BLOQUEADO',
-        motivo: dto.motivo,
-      }),
-    );
+    const bloqueoPrevio = await this.bloqueosRepository.findOne({
+      where: { doctorId: cita.doctorId, fechaInicio: fechaAnterior },
+    });
+    if (!bloqueoPrevio) {
+      await this.bloqueosRepository.save(
+        this.bloqueosRepository.create({
+          doctorId: cita.doctorId,
+          fechaInicio: fechaAnterior,
+          fechaFin: finBloqueo,
+          estado: 'BLOQUEADO',
+          motivo: dto.motivo,
+        }),
+      );
+    }
 
     cita.estado = EstadoCita.CANCELADA_MEDICO;
     cita.motivoCancelacion = dto.motivo;
     cita.tipoCancelacion = 'cancelada_por_medico';
-    cita.estadoReubicacion = 'lista_espera_prioritaria';
+    cita.estadoReubicacion = 'pendiente_reagendado';
     await this.citasRepository.save(cita);
-
-    await this.pacientesRepository.update(cita.pacienteId, {
-      listaEsperaPrioritaria: true,
-    });
 
     await this.notificacionesRepository.save(
       this.notificacionesRepository.create({
         pacienteId: cita.pacienteId,
         citaId: cita.id,
-        mensaje: `⚠️ Tu cita del ${fechaAnteriorStr} fue cancelada por causas médicas ("${dto.motivo}"). Tus créditos están intactos y se te asignó Prioridad en Lista de Espera.`,
+        mensaje: `⚠️ Tu cita del ${fechaAnteriorStr} fue cancelada por ausencia médica ("${dto.motivo}"). Puedes reagendar un nuevo horario dentro de la misma especialidad.`,
         requiereConfirmacion: false,
       }),
     );
 
     return {
       mensaje:
-        'Cita cancelada por ausencia médica, horario bloqueado y paciente notificado sin penalización.',
+        'Cita cancelada por ausencia médica, horario bloqueado y paciente notificado para reagendar.',
       cita,
     };
   }
 
+  // 5. Cancelación masiva por bloques de 30 minutos
   async cancelarBloqueDoctor(dto: CancelarBloqueDoctorDto) {
+    await this.cerrarCitasVencidas();
+
+    const listaBloques = Array.from(new Set(dto.bloques || []));
+    if (listaBloques.length === 0) {
+      throw new BadRequestException(
+        'Debes seleccionar al menos un bloque de 30 minutos.',
+      );
+    }
+
+    const ahora = new Date();
     let bloquesCreados = 0;
+    let bloquesProcesados = 0;
     let citasAfectadas = 0;
-    const listaBloques = dto.bloques || [];
 
     for (const hora of listaBloques) {
       const inicio = new Date(`${dto.fecha}T${hora}:00`);
-      const fin = new Date(inicio.getTime() + 30 * 60000);
+      if (isNaN(inicio.getTime())) {
+        throw new BadRequestException(
+          `Formato de fecha u hora inválido (${dto.fecha} ${hora}).`,
+        );
+      }
 
-      await this.bloqueosRepository.save(
-        this.bloqueosRepository.create({
-          doctorId: dto.doctorId,
-          fechaInicio: inicio,
-          fechaFin: fin,
-          estado: dto.estadoSlot,
-          motivo: dto.motivo,
-        }),
-      );
-      bloquesCreados++;
+      const fin = new Date(inicio.getTime() + 30 * 60000);
+      if (fin <= ahora) {
+        continue;
+      }
+
+      bloquesProcesados++;
+
+      const bloqueoExistente = await this.bloqueosRepository.findOne({
+        where: { doctorId: dto.doctorId, fechaInicio: inicio },
+      });
+
+      if (!bloqueoExistente) {
+        await this.bloqueosRepository.save(
+          this.bloqueosRepository.create({
+            doctorId: dto.doctorId,
+            fechaInicio: inicio,
+            fechaFin: fin,
+            estado: dto.estadoSlot || 'BLOQUEADO',
+            motivo: dto.motivo || 'Ausencia médica',
+          }),
+        );
+        bloquesCreados++;
+      } else {
+        bloqueoExistente.estado = dto.estadoSlot || 'BLOQUEADO';
+        bloqueoExistente.motivo = dto.motivo || 'Ausencia médica';
+        await this.bloqueosRepository.save(bloqueoExistente);
+      }
 
       const todas = await this.citasRepository.find({
         where: { doctorId: dto.doctorId, estado: EstadoCita.PROGRAMADA },
@@ -635,19 +859,16 @@ async registrarDiagnostico(
 
       for (const cita of citasEnBloque) {
         cita.estado = EstadoCita.CANCELADA_MEDICO;
-        cita.motivoCancelacion = dto.motivo;
+        cita.motivoCancelacion = dto.motivo || 'Ausencia médica';
         cita.tipoCancelacion = 'cancelada_por_medico';
+        cita.estadoReubicacion = 'pendiente_reagendado';
         await this.citasRepository.save(cita);
-
-        await this.pacientesRepository.update(cita.pacienteId, {
-          listaEsperaPrioritaria: true,
-        });
 
         await this.notificacionesRepository.save(
           this.notificacionesRepository.create({
             pacienteId: cita.pacienteId,
             citaId: cita.id,
-            mensaje: `⚠️ Tu cita del ${dto.fecha} a las ${hora} fue cancelada por ausencia médica ("${dto.motivo}"). Tus créditos están intactos y cuentas con prioridad para reagendar.`,
+            mensaje: `⚠️ Tu cita del ${dto.fecha} a las ${hora} fue cancelada por ausencia médica ("${dto.motivo}"). Puedes reagendar un nuevo horario dentro de la misma especialidad.`,
             requiereConfirmacion: false,
           }),
         );
@@ -655,8 +876,14 @@ async registrarDiagnostico(
       }
     }
 
+    if (bloquesProcesados === 0) {
+      throw new BadRequestException(
+        'No se pueden bloquear horarios que ya pasaron. Selecciona bloques futuros.',
+      );
+    }
+
     return {
-      mensaje: `Se bloquearon ${bloquesCreados} bloques de 30 min y se notificó a ${citasAfectadas} paciente(s).`,
+      mensaje: `Se bloquearon ${bloquesCreados} bloque(s) nuevo(s) de 30 min y se notificó a ${citasAfectadas} paciente(s) para reagendar.`,
     };
   }
 
@@ -679,11 +906,8 @@ async registrarDiagnostico(
         dto.accion === 'rechazar_nuevo_horario'
       ) {
         cita.estado = EstadoCita.CANCELADA_MEDICO;
-        cita.estadoReubicacion = 'lista_espera_prioritaria';
+        cita.estadoReubicacion = 'pendiente_reagendado';
         await this.citasRepository.save(cita);
-        await this.pacientesRepository.update(cita.pacienteId, {
-          listaEsperaPrioritaria: true,
-        });
       } else if (dto.accion === 'aceptar_sustituto' && notif.doctorSustitutoId) {
         cita.doctorId = notif.doctorSustitutoId;
         cita.estadoReubicacion = 'confirmado_sustituto';
@@ -714,4 +938,3 @@ async registrarDiagnostico(
     return cita;
   }
 }
-

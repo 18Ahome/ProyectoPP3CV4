@@ -31,7 +31,6 @@ export class LoginDto {
   password: string;
 }
 
-// Especialidad restringida estrictamente al catálogo oficial (ya no se escribe libremente)
 export class CreateEspecialidadDto {
   @ApiProperty({ enum: CATALOGO_OFICIAL_ESPECIALIDADES, example: 'Endocrinología' })
   @IsIn(CATALOGO_OFICIAL_ESPECIALIDADES, {
@@ -40,7 +39,6 @@ export class CreateEspecialidadDto {
   nombre: string;
 }
 
-// El Admin NO puede modificar nombre, apellidos, número de empleado ni cédulas directamente
 export class UpdateDoctorAdminDto {
   @ApiProperty({ enum: ['Dr.', 'Dra.'], example: 'Dr.' })
   @IsIn(['Dr.', 'Dra.'])
@@ -69,45 +67,6 @@ export class UpdateDoctorAdminDto {
   })
   @IsOptional()
   horaFinTurno?: string;
-}
-
-// Ticket levantado por el Médico para solicitar cambio de Núm. Empleado o Cédulas
-export class CreateTicketSoporteDto {
-  @ApiProperty({ description: 'UUID del médico que solicita el cambio' })
-  @IsUUID()
-  @IsNotEmpty()
-  doctorId: string;
-
-  @ApiProperty({ example: 'Error de captura inicial en mi número de cédula profesional' })
-  @IsString()
-  @IsNotEmpty({ message: 'Debes explicar el motivo técnico o administrativo de la modificación.' })
-  motivo: string;
-
-  @ApiProperty({ example: '00000009', required: false })
-  @Matches(/^\d{8}$/, { message: 'El nuevo número de empleado debe tener 8 dígitos numéricos.' })
-  @IsOptional()
-  nuevoNumEmpleado?: string;
-
-  @ApiProperty({ example: '87654321', required: false })
-  @Matches(/^\d{1,8}$/, { message: 'La nueva cédula profesional debe tener máximo 8 dígitos numéricos.' })
-  @IsOptional()
-  nuevaCedulaProfesional?: string;
-
-  @ApiProperty({ example: '11223344', required: false })
-  @Matches(/^\d{1,8}$/, { message: 'La nueva cédula de especialidad debe tener máximo 8 dígitos numéricos.' })
-  @IsOptional()
-  nuevaCedulaEspecialidad?: string;
-}
-
-export class ResolverTicketSoporteDto {
-  @ApiProperty({ enum: ['aprobado', 'rechazado'] })
-  @IsIn(['aprobado', 'rechazado'])
-  decision: 'aprobado' | 'rechazado';
-
-  @ApiProperty({ example: 'Validado contra documento oficial de RH.', required: false })
-  @IsString()
-  @IsOptional()
-  respuestaAdmin?: string;
 }
 
 export class CreatePacienteDto {
@@ -227,38 +186,6 @@ export class CreateDoctorDto {
   })
   @IsOptional()
   horaFinTurno?: string;
-}
-
-export class CreateEmpleadoFarmaciaDto {
-  @ApiProperty({ example: 'Elena' })
-  @Matches(SOLO_LETRAS_REGEX, {
-    message: 'El nombre solo puede contener letras.',
-  })
-  nombre: string;
-
-  @ApiProperty({ example: 'Torres' })
-  @Matches(SOLO_LETRAS_REGEX, {
-    message: 'El apellido paterno solo puede contener letras.',
-  })
-  apellidoPaterno: string;
-
-  @ApiProperty({ example: 'Ruiz', required: false })
-  @Matches(SOLO_LETRAS_REGEX, {
-    message: 'El apellido materno solo puede contener letras.',
-  })
-  @IsOptional()
-  apellidoMaterno?: string;
-
-  @ApiProperty({ example: 'elena.farmacia@hospital.com' })
-  @IsEmail()
-  @IsNotEmpty()
-  correo: string;
-
-  @ApiProperty({ example: '123456', required: false })
-  @IsString()
-  @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres.' })
-  @IsOptional()
-  password?: string;
 }
 
 export class CreateConsultorioDto {

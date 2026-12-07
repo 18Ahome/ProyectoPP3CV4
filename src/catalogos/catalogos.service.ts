@@ -14,7 +14,6 @@ import {
   Paciente,
   PersonalSalud,
   Consultorio,
-  TicketSoporte,
   SistemaRol,
   CATALOGO_OFICIAL_ESPECIALIDADES,
 } from './entities/catalogo.entities';
@@ -26,11 +25,8 @@ import {
   ActivarCuentaPacienteDto,
   UpdateDoctorAdminDto,
   CreateDoctorDto,
-  CreateEmpleadoFarmaciaDto,
   CreateConsultorioDto,
   AsignarDoctoresConsultorioDto,
-  CreateTicketSoporteDto,
-  ResolverTicketSoporteDto,
 } from './dto/create-catalogo.dto';
 
 @Injectable()
@@ -48,8 +44,6 @@ export class CatalogosService {
     private readonly consultoriosRepository: Repository<Consultorio>,
     @InjectRepository(HorarioConsultorio)
     private readonly horariosRepository: Repository<HorarioConsultorio>,
-    @InjectRepository(TicketSoporte)
-    private readonly ticketsRepository: Repository<TicketSoporte>,
   ) {}
 
   private encriptarPassword(password: string): string {
@@ -58,6 +52,10 @@ export class CatalogosService {
 
   private validarFechaNacimiento(fechaStr: string): void {
     const fechaNac = new Date(`${fechaStr}T00:00:00`);
+    if (isNaN(fechaNac.getTime())) {
+      throw new BadRequestException('Formato de fecha de nacimiento inválido.');
+    }
+
     const hoy = new Date();
     const fechaMinima = new Date(
       hoy.getFullYear() - 100,
@@ -73,7 +71,7 @@ export class CatalogosService {
     }
   }
 
-  // Validar mínimo 4 horas (240 minutos) en el horario del consultorio
+  // Validar mínimo 4 horas (240 minutos) en el horario del consultorio o turno médico
   private validarDuracionMinimaConsultorio(horaInicio: string, horaFin: string): void {
     const [hIni, mIni] = horaInicio.split(':').map(Number);
     const [hFin, mFin] = horaFin.split(':').map(Number);
@@ -87,7 +85,72 @@ export class CatalogosService {
     }
     if (duracionMinutos < 240) {
       throw new BadRequestException(
-        'El horario del consultorio debe cubrir un mínimo de 4 horas de atención continua (ej. 08:00 a 12:00).',
+        'El horario debe cubrir un mínimo de 4 horas de atención continua (ej. 08:00 a 12:00).',
+      );
+    }
+  }
+
+  private horaAMinutos(hora: string): number {
+    const [h, m] = hora.slice(0, 5).split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  private minutosAHora(minutos: number): string {
+    const h = String(Math.floor(minutos / 60)).padStart(2, '0');
+    const m = String(minutos % 60).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
+  // Valida que los turnos de los médicos asignados cubran todo el horario del consultorio sin huecos
+  private validarCoberturaMedicaConsultorio(
+    horaInicioCon: string,
+    horaFinCon: string,
+    doctores: PersonalSalud[],
+    nombreConsultorio?: string,
+  ): void {
+    const iniCon = this.horaAMinutos(horaInicioCon);
+    const finCon = this.horaAMinutos(horaFinCon);
+    const etiqueta = nombreConsultorio ? `El consultorio ${nombreConsultorio}` : 'El consultorio';
+
+    const tramos: Array<[number, number]> = [];
+    for (const doc of doctores) {
+      let iniDoc = this.horaAMinutos(doc.horaInicioTurno || '08:00');
+      let finDoc = this.horaAMinutos(doc.horaFinTurno || '16:00');
+      if (iniDoc >= finDoc) {
+        iniDoc = 8 * 60;
+        finDoc = 16 * 60;
+      }
+
+      const iniEfectivo = Math.max(iniCon, iniDoc);
+      const finEfectivo = Math.min(finCon, finDoc);
+      if (iniEfectivo < finEfectivo) {
+        tramos.push([iniEfectivo, finEfectivo]);
+      }
+    }
+
+    if (tramos.length === 0) {
+      throw new BadRequestException(
+        `Ninguno de los médicos seleccionados cubre el horario de ${etiqueta.toLowerCase()} (${horaInicioCon.slice(0, 5)} a ${horaFinCon.slice(0, 5)} hrs).`,
+      );
+    }
+
+    tramos.sort((a, b) => a[0] - b[0]);
+
+    let coberturaActual = iniCon;
+    for (const [ini, fin] of tramos) {
+      if (ini > coberturaActual) {
+        throw new BadRequestException(
+          `${etiqueta} queda sin cobertura médica de ${this.minutosAHora(coberturaActual)} a ${this.minutosAHora(ini)} hrs. Ajusta el horario o asigna un médico que cubra ese rango.`,
+        );
+      }
+      if (fin > coberturaActual) {
+        coberturaActual = fin;
+      }
+    }
+
+    if (coberturaActual < finCon) {
+      throw new BadRequestException(
+        `${etiqueta} queda sin cobertura médica de ${this.minutosAHora(coberturaActual)} a ${this.minutosAHora(finCon)} hrs. Ajusta el horario, amplía el turno del médico o asigna otro especialista.`,
       );
     }
   }
@@ -357,9 +420,7 @@ export class CatalogosService {
     }
   }
 
-  // El Admin NO puede modificar nombre, núm. empleado ni cédulas directamente,
-  // ni cambiar la especialidad de un médico si deja a un consultorio sin médico válido
-async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<PersonalSalud> {
+  async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<PersonalSalud> {
     const doctor = await this.personalSaludRepository.findOne({ where: { usuarioId } });
     if (!doctor) throw new NotFoundException('Médico no encontrado.');
 
@@ -394,6 +455,23 @@ async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<Pe
 
     const nombreSinPrefijo = doctor.usuario.nombre.replace(/^(Dr\.|Dra\.)\s*/i, '').trim();
     const nombreConPrefijo = `${dto.prefijo} ${nombreSinPrefijo}`;
+    const consultoriosDelDoc = (await this.consultoriosRepository.find()).filter((c) =>
+      (c.doctoresAsignados || []).some((d) => d.usuarioId === usuarioId),
+      );
+    for (const cons of consultoriosDelDoc) {
+      if (!cons.horarios || cons.horarios.length === 0) continue;
+        const doctoresSimulados = (cons.doctoresAsignados || []).map((d) =>
+        d.usuarioId === usuarioId
+        ? { ...d, horaInicioTurno: `${horaIni}:00`, horaFinTurno: `${horaFin}:00` }
+        : d,
+        );
+        this.validarCoberturaMedicaConsultorio(
+        cons.horarios[0].horaInicio,
+        cons.horarios[0].horaFin,
+        doctoresSimulados as PersonalSalud[],
+        cons.numero,
+        );
+      }
 
     await this.usuariosRepository.update(usuarioId, {
       nombre: nombreConPrefijo,
@@ -407,133 +485,6 @@ async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<Pe
     });
 
     return (await this.personalSaludRepository.findOne({ where: { usuarioId } }))!;
-  }
-
-  // --- TICKETS DE SOPORTE PARA MODIFICAR CÉDULA Y NÚM. EMPLEADO ---
-  async crearTicketSoporte(dto: CreateTicketSoporteDto): Promise<TicketSoporte> {
-    const doctor = await this.personalSaludRepository.findOne({
-      where: { usuarioId: dto.doctorId },
-    });
-    if (!doctor) throw new NotFoundException('Médico no encontrado.');
-
-    if (
-      !dto.nuevoNumEmpleado &&
-      !dto.nuevaCedulaProfesional &&
-      !dto.nuevaCedulaEspecialidad
-    ) {
-      throw new BadRequestException(
-        'Debes indicar al menos un dato a modificar (Número de Empleado, Cédula Profesional o Cédula de Especialidad).',
-      );
-    }
-
-    const ticket = this.ticketsRepository.create({
-      doctorId: dto.doctorId,
-      motivo: dto.motivo.trim(),
-      nuevoNumEmpleado: dto.nuevoNumEmpleado || null,
-      nuevaCedulaProfesional: dto.nuevaCedulaProfesional || null,
-      nuevaCedulaEspecialidad: dto.nuevaCedulaEspecialidad || null,
-      estado: 'pendiente',
-    });
-
-    return await this.ticketsRepository.save(ticket);
-  }
-
-  async obtenerTicketsSoporte(doctorId?: string): Promise<TicketSoporte[]> {
-    if (doctorId) {
-      return await this.ticketsRepository.find({
-        where: { doctorId },
-        order: { fechaCreacion: 'DESC' },
-      });
-    }
-    return await this.ticketsRepository.find({
-      order: { fechaCreacion: 'DESC' },
-    });
-  }
-
-  async resolverTicketSoporte(
-    ticketId: string,
-    dto: ResolverTicketSoporteDto,
-  ): Promise<TicketSoporte> {
-    const ticket = await this.ticketsRepository.findOne({ where: { id: ticketId } });
-    if (!ticket) throw new NotFoundException('Ticket de soporte no encontrado.');
-
-    if (ticket.estado !== 'pendiente') {
-      throw new BadRequestException('Este ticket ya fue resuelto anteriormente.');
-    }
-
-    if (dto.decision === 'aprobado') {
-      if (ticket.nuevoNumEmpleado) {
-        const dupEmp = await this.personalSaludRepository.findOne({
-          where: {
-            numEmpleado: ticket.nuevoNumEmpleado,
-            usuarioId: Not(ticket.doctorId),
-          },
-        });
-        if (dupEmp) {
-          throw new ConflictException('El nuevo número de empleado ya pertenece a otro médico.');
-        }
-      }
-
-      if (ticket.nuevaCedulaProfesional) {
-        const dupCed = await this.personalSaludRepository.findOne({
-          where: {
-            cedulaProfesional: ticket.nuevaCedulaProfesional,
-            usuarioId: Not(ticket.doctorId),
-          },
-        });
-        if (dupCed) {
-          throw new ConflictException('La nueva cédula profesional ya pertenece a otro médico.');
-        }
-      }
-
-      const camposActualizar: Partial<PersonalSalud> = {};
-      if (ticket.nuevoNumEmpleado) {
-        camposActualizar.numEmpleado = ticket.nuevoNumEmpleado;
-      }
-      if (ticket.nuevaCedulaProfesional) {
-        camposActualizar.cedulaProfesional = ticket.nuevaCedulaProfesional;
-      }
-      if (ticket.nuevaCedulaEspecialidad) {
-        camposActualizar.cedulaEspecialidad = ticket.nuevaCedulaEspecialidad;
-      }
-
-      await this.personalSaludRepository.update(ticket.doctorId, camposActualizar);
-    }
-
-    ticket.estado = dto.decision;
-    ticket.respuestaAdmin =
-      dto.respuestaAdmin?.trim() ||
-      (dto.decision === 'aprobado'
-        ? 'Solicitud aprobada y datos actualizados en sistema.'
-        : 'Solicitud rechazada por administración.');
-    ticket.fechaResolucion = new Date();
-
-    return await this.ticketsRepository.save(ticket);
-  }
-
-  // --- EMPLEADOS DE FARMACIA ---
-  async obtenerEmpleadosFarmacia(): Promise<Usuario[]> {
-    return await this.usuariosRepository.find({
-      where: { rol: SistemaRol.EMPLEADO_FARMACIA },
-      order: { nombre: 'ASC' },
-    });
-  }
-
-  async crearEmpleadoFarmacia(dto: CreateEmpleadoFarmaciaDto): Promise<Usuario> {
-    const passwordPlana = dto.password || '123456';
-    try {
-      const nuevo = this.usuariosRepository.create({
-        nombre: dto.nombre.trim(),
-        apellidoPaterno: dto.apellidoPaterno.trim(),
-        apellidoMaterno: dto.apellidoMaterno?.trim() || null,
-        correo: dto.correo.trim().toLowerCase(),
-        contraseniaHash: this.encriptarPassword(passwordPlana),
-        rol: SistemaRol.EMPLEADO_FARMACIA,
-      });
-      return await this.usuariosRepository.save(nuevo);
-    } catch (error) {
-      throw new ConflictException('El correo electrónico ya está registrado.');
-    }
   }
 
   // --- CONSULTORIOS (NO PUEDE EXISTIR CONSULTORIO SIN MÉDICO DE LA MISMA ESPECIALIDAD) ---
@@ -570,6 +521,8 @@ async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<Pe
         `El médico ${medicoOtraEspecialidad.usuario.nombre} pertenece a "${medicoOtraEspecialidad.especialidad}" y no puede asignarse a un consultorio de "${dto.especialidad}".`,
       );
     }
+
+    this.validarCoberturaMedicaConsultorio(dto.horaInicio, dto.horaFin, doctores);
 
     const numFormateado = String(dto.numeroConsultorio).padStart(2, '0');
     const codigoConsultorio = `CONS-${dto.piso}${numFormateado}`;
@@ -637,6 +590,8 @@ async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<Pe
       );
     }
 
+    this.validarCoberturaMedicaConsultorio(dto.horaInicio, dto.horaFin, doctores);
+
     const numFormateado = String(dto.numeroConsultorio).padStart(2, '0');
     const codigoConsultorio = `CONS-${dto.piso}${numFormateado}`;
     const ubicacionPiso = `Piso ${dto.piso}`;
@@ -699,6 +654,15 @@ async actualizarDoctor(usuarioId: string, dto: UpdateDoctorAdminDto): Promise<Pe
     if (medicoOtraEspecialidad) {
       throw new BadRequestException(
         `El médico ${medicoOtraEspecialidad.usuario.nombre} pertenece a "${medicoOtraEspecialidad.especialidad}" y no puede asignarse a un consultorio de "${consultorio.especialidad}".`,
+      );
+    }
+
+    if (consultorio.horarios && consultorio.horarios.length > 0) {
+      this.validarCoberturaMedicaConsultorio(
+        consultorio.horarios[0].horaInicio,
+        consultorio.horarios[0].horaFin,
+        doctores,
+        consultorio.numero,
       );
     }
 

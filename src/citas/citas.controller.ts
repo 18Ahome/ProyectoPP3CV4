@@ -15,6 +15,7 @@ import {
   CancelarBloqueDoctorDto,
   CancelarCitaDoctorDto,
   ResponderReubicacionDto,
+  ReagendarCitaPacienteDto,
 } from './dto/create-cita.dto';
 import { UpdateCitaDto } from './dto/update-cita.dto';
 
@@ -27,7 +28,7 @@ export class CitasController {
   @ApiOperation({ summary: 'Obtener horarios disponibles de 30 min para consultorio, médico y fecha' })
   @ApiQuery({ name: 'consultorioId', required: true })
   @ApiQuery({ name: 'doctorId', required: true })
-  @ApiQuery({ name: 'fecha', required: true, example: '2026-10-23' })
+  @ApiQuery({ name: 'fecha', required: true, example: '2026-12-07' })
   async obtenerSlotsDisponibles(
     @Query('consultorioId', ParseUUIDPipe) consultorioId: string,
     @Query('doctorId', ParseUUIDPipe) doctorId: string,
@@ -72,7 +73,7 @@ export class CitasController {
   }
 
   @Patch('notificaciones/:id/responder')
-  @ApiOperation({ summary: 'Confirmar médico sustituto o pasar a Lista de Espera Prioritaria' })
+  @ApiOperation({ summary: 'Confirmar reprogramación o habilitar reagendado por el paciente' })
   async responderNotificacion(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ResponderReubicacionDto,
@@ -93,7 +94,7 @@ export class CitasController {
   }
 
   @Patch(':id/diagnostico')
-  @ApiOperation({ summary: 'Registrar diagnóstico y finalizar consulta médica (CU-06)' })
+  @ApiOperation({ summary: 'Registrar diagnóstico CIE-10 y finalizar consulta médica' })
   async registrarDiagnostico(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCitaDto: UpdateCitaDto,
@@ -102,9 +103,21 @@ export class CitasController {
   }
 
   @Patch(':id/cancelar')
-  @ApiOperation({ summary: 'Cancelación por el PACIENTE aplicando reglas de >24h, 1-24h y <1h' })
+  @ApiOperation({ summary: 'Cancelación de cita por el paciente según tiempo de anticipación' })
   async cancelarCita(@Param('id', ParseUUIDPipe) id: string) {
     return await this.citasService.cancelarCita(id);
+  }
+
+  @Patch(':id/reagendar-paciente')
+  @ApiOperation({
+    summary:
+      'Reagendar cita por el PACIENTE (tras cancelación/bloqueo médico o con >24h de anticipación)',
+  })
+  async reagendarCitaPorPaciente(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReagendarCitaPacienteDto,
+  ) {
+    return await this.citasService.reagendarCitaPorPaciente(id, dto);
   }
 
   @Patch(':id/cancelar-doctor')

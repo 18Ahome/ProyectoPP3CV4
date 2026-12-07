@@ -8,7 +8,6 @@ import {
   Paciente,
   PersonalSalud,
   Consultorio,
-  TicketSoporte,
 } from './entities/catalogo.entities';
 import { HorarioConsultorio } from '../citas/entities/horario-consultorio.entity';
 
@@ -21,7 +20,6 @@ import { HorarioConsultorio } from '../citas/entities/horario-consultorio.entity
       PersonalSalud,
       Consultorio,
       HorarioConsultorio,
-      TicketSoporte,
     ]),
   ],
   controllers: [CatalogosController],

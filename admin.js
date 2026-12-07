@@ -1,5 +1,6 @@
 const API_URL = 'http://localhost:3000';
 const NOMBRES_DIAS = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
+
 function formatearFechaLocal(fechaISO) {
   if (!fechaISO) return '';
   const d = new Date(fechaISO);
@@ -27,7 +28,7 @@ function mostrarAlerta(texto, tipo = 'error') {
   const dialogAbierto = document.querySelector('dialog[open]');
   const nodoPadre = dialogAbierto || document.body;
 
-  let contenedor = nodoPadre.querySelector('.ebersys-toast-container');
+  let contenedor = nodoPadre.querySelector(':scope > .ebersys-toast-container');
   if (!contenedor) {
     contenedor = document.createElement('div');
     contenedor.className = 'ebersys-toast-container';
@@ -97,10 +98,11 @@ function renderizarDoctoresDeEspecialidad(especialidadSeleccionada, claseCheckbo
       ${doctoresDeLaEspecialidad
         .map((d) => {
           const checked = idsSeleccionados.includes(d.usuarioId) ? 'checked' : '';
+          const turnoDoc = `${(d.horaInicioTurno || '08:00').slice(0, 5)}–${(d.horaFinTurno || '16:00').slice(0, 5)}`;
           return `
             <label class="checkbox-item" style="padding-left: 0.35rem;">
               <input type="checkbox" class="${claseCheckbox}" value="${d.usuarioId}" ${checked} />
-              <span>${d.usuario.nombre} ${d.usuario.apellidoPaterno} (Emp: ${d.numEmpleado})</span>
+              <span>${d.usuario.nombre} ${d.usuario.apellidoPaterno} <small style="color:var(--primary); font-weight:700;">(🕒 ${turnoDoc})</small></span>
             </label>`;
         })
         .join('')}
@@ -152,75 +154,30 @@ function actualizarPreviewEditarConsultorio() {
   document.getElementById('editConCodigoPreview').value = `CONS-${piso}${num} (Piso ${piso})`;
 }
 
-function cambiarVista(vista) {
-  ['catalogos', 'citas', 'estudios', 'farmacia'].forEach((v) => {
-    const sec = document.getElementById(`vista${v.charAt(0).toUpperCase() + v.slice(1)}`);
-    const btn = document.getElementById(`btnTab${v.charAt(0).toUpperCase() + v.slice(1)}`);
-    if (sec) sec.classList.toggle('hidden', v !== vista);
-    if (btn) btn.classList.toggle('active', v === vista);
-  });
-
-  const titulosAdmin = {
-    catalogos: [
-      'Panel de Administración y Recursos Humanos',
-      'Altas de personal, consultorios, catálogos oficiales y tickets de soporte médico',
-    ],
-    citas: [
-      'Control Global de Citas Médicas',
-      'Supervisión de agenda hospitalaria, horarios locales y diagnósticos CIE-10',
-    ],
-    estudios: [
-      'Catálogo e Historial de Estudios Clínicos',
-      'Administración del catálogo de análisis especializados y órdenes solicitadas',
-    ],
-    farmacia: [
-      'Módulo de Farmacia y Surtido de Recetas (CU-13)',
-      'Validación de folios físicos impresos y control de entrega de medicamentos',
-    ],
-  };
-
-  const h1 = document.querySelector('.workspace-header h1');
-  const sub = document.querySelector('.workspace-header .subtitle');
-  if (h1 && titulosAdmin[vista]) h1.textContent = titulosAdmin[vista][0];
-  if (sub && titulosAdmin[vista]) sub.textContent = titulosAdmin[vista][1];
-}
-
 function cerrarSesion() {
   localStorage.removeItem('hospital_sesion');
   window.location.href = 'login.html';
 }
 
-const formCatalogoEstudio = document.getElementById('formCatalogoEstudio');
-if (formCatalogoEstudio) {
-  formCatalogoEstudio.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const res = await fetch(`${API_URL}/estudios/catalogo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        nombreEstudio: document.getElementById('estNombre').value.trim(),
-        descripcion: document.getElementById('estDescripcion').value.trim() || 'Seguir indicaciones médicas.',
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) return mostrarAlerta(data.message || 'No se pudo agregar el estudio.', 'error');
-    e.target.reset();
-    await cargarTodoAdmin();
-    mostrarAlerta('¡Nuevo estudio clínico agregado al catálogo!', 'exito');
-  });
+async function inicializarAdmin() {
+  const hoy = new Date();
+  const fechaLocalHoy = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+  const inputNac = document.getElementById('pacNacimiento');
+  if (inputNac) inputNac.max = fechaLocalHoy;
+
+  const lbl = document.getElementById('lblNombreUsuario');
+  if (lbl) lbl.textContent = 'Administración Ebersys';
+
+  await cargarTodoAdmin();
 }
 
 async function cargarTodoAdmin() {
-  const [resEsp, resOficial, resPac, resDoc, resCon, resTickets, resCit, resEst, resRec] = await Promise.all([
+  const [resEsp, resOficial, resPac, resDoc, resCon, resCit] = await Promise.all([
     fetch(`${API_URL}/catalogos/especialidades`),
     fetch(`${API_URL}/catalogos/especialidades/catalogo-oficial`),
     fetch(`${API_URL}/catalogos/pacientes`),
     fetch(`${API_URL}/catalogos/doctores`),
     fetch(`${API_URL}/catalogos/consultorios`),
-    fetch(`${API_URL}/catalogos/tickets`),
-    fetch(`${API_URL}/citas`),
-    fetch(`${API_URL}/estudios/solicitudes`),
-    fetch(`${API_URL}/farmacia/recetas`),
   ]);
 
   const especialidades = await resEsp.json();
@@ -228,10 +185,6 @@ async function cargarTodoAdmin() {
   const pacientes = await resPac.json();
   const doctores = await resDoc.json();
   const consultorios = await resCon.json();
-  const tickets = resTickets.ok ? await resTickets.json() : [];
-  const citas = await resCit.json();
-  const estudios = await resEst.json();
-  const recetas = await resRec.json();
 
   listaEspecialidadesCache = especialidades;
   listaDoctoresCache = doctores;
@@ -257,128 +210,50 @@ async function cargarTodoAdmin() {
     .map((nombre) => `<option value="${nombre}">${nombre}</option>`)
     .join('');
 
-  document.getElementById('tablaEspecialidades').innerHTML = especialidades.map((e) => `
-    <tr>
-      <td><strong>${e.nombre}</strong></td>
-      <td><button class="btn btn-sm" onclick="abrirModalEditarEspecialidad('${e.id}')">✏️ Editar</button></td>
-    </tr>`).join('');
+  document.getElementById('tablaEspecialidades').innerHTML = especialidades.length === 0
+    ? '<tr><td colspan="2" style="text-align:center;">Sin especialidades activas.</td></tr>'
+    : especialidades.map((e) => `
+        <tr>
+          <td><strong>${e.nombre}</strong></td>
+          <td><button class="btn btn-sm" onclick="abrirModalEditarEspecialidad('${e.id}')">✏️ Editar</button></td>
+        </tr>`).join('');
 
   actualizarCheckboxesDoctoresAlta();
 
-  const tbodyTickets = document.getElementById('tablaTicketsAdmin');
-  if (!Array.isArray(tickets) || tickets.length === 0) {
-    tbodyTickets.innerHTML = '<tr><td colspan="6" style="text-align:center;">No hay tickets de soporte médico registrados.</td></tr>';
-  } else {
-    tbodyTickets.innerHTML = tickets.map((t) => {
-      const fecha = t.fechaCreacion ? t.fechaCreacion.replace('T', ' ').slice(0, 16) : '';
-      const docNombre = t.doctor ? `${t.doctor.usuario.nombre} ${t.doctor.usuario.apellidoPaterno}` : t.doctorId;
-      const cambios = [];
-      if (t.nuevoNumEmpleado) cambios.push(`• <strong>Núm. Empleado:</strong> <code>${t.nuevoNumEmpleado}</code>`);
-      if (t.nuevaCedulaProfesional) cambios.push(`• <strong>Céd. Profesional:</strong> <code>${t.nuevaCedulaProfesional}</code>`);
-      if (t.nuevaCedulaEspecialidad) cambios.push(`• <strong>Céd. Especialidad:</strong> <code>${t.nuevaCedulaEspecialidad}</code>`);
-
-      const badgeClass = t.estado === 'aprobado' ? 'badge-finalizada' : (t.estado === 'rechazado' ? 'badge-cancelada' : 'badge-pendiente');
-      const acciones = t.estado === 'pendiente'
-        ? `<button class="btn btn-sm btn-success" onclick="resolverTicketAdmin('${t.id}', 'aprobado')">✅ Aprobar y Actualizar</button>
-           <button class="btn btn-sm btn-danger" onclick="resolverTicketAdmin('${t.id}', 'rechazado')">❌ Rechazar</button>`
-        : `<small style="color:var(--muted)">${t.respuestaAdmin || 'Resuelto'}</small>`;
-
-      return `
+  document.getElementById('tablaDirectorioPacientes').innerHTML = pacientes.length === 0
+    ? '<tr><td colspan="4" style="text-align:center;">No hay pacientes registrados.</td></tr>'
+    : pacientes.map((p) => `
         <tr>
-          <td><strong>${fecha}</strong></td>
-          <td><strong>${docNombre}</strong><br><small>Actual Emp: ${t.doctor?.numEmpleado || ''}</small></td>
-          <td>${t.motivo}</td>
-          <td>${cambios.join('<br>')}</td>
-          <td><span class="badge ${badgeClass}">${t.estado}</span></td>
-          <td>${acciones}</td>
-        </tr>`;
-    }).join('');
-  }
+          <td><strong>${p.usuario.nombre} ${p.usuario.apellidoPaterno}</strong><br><small>${p.usuario.correo}</small></td>
+          <td><code>${p.numSeguridadSocial}</code><br><span class="badge badge-finalizada">✅ Registrado</span></td>
+          <td>${p.telefono || ''}<br><small>Nac: ${p.fechaNacimiento}</small></td>
+          <td><span class="badge badge-paciente">🔒 Solo lectura (Protegido)</span></td>
+        </tr>`).join('');
 
-  document.getElementById('tablaDirectorioPacientes').innerHTML = pacientes.map((p) => {
-    const flags = [];
-    if (p.creditosConfianza !== undefined) flags.push(`<span class="badge badge-programada">💳 Créditos: ${p.creditosConfianza}</span>`);
-    if (p.listaEsperaPrioritaria) flags.push('<span class="badge badge-doctor">⭐ Lista Espera Prioritaria</span>');
-    if (p.flagReincidencia) flags.push(`<span class="badge badge-pendiente">⚠️ Reincidencias: ${p.conteoReincidencias}</span>`);
-    if (p.conteoSanciones > 0) flags.push(`<span class="badge badge-cancelada">🚫 Sanciones: ${p.conteoSanciones}</span>`);
-    return `
-      <tr>
-        <td><strong>${p.usuario.nombre} ${p.usuario.apellidoPaterno}</strong><br><small>${p.usuario.correo}</small></td>
-        <td><code>${p.numSeguridadSocial}</code><br>${flags.join(' ') || '<small style="color:#006644">Sin penalizaciones</small>'}</td>
-        <td>${p.telefono || ''}<br><small>Nac: ${p.fechaNacimiento}</small></td>
-        <td><span class="badge badge-paciente">🔒 Solo lectura (Protegido)</span></td>
-      </tr>`;
-  }).join('');
+  document.getElementById('tablaDirectorioDoctores').innerHTML = doctores.length === 0
+    ? '<tr><td colspan="4" style="text-align:center;">No hay médicos registrados.</td></tr>'
+    : doctores.map((d) => {
+        const cedEsp = d.cedulaEspecialidad ? `<br><small style="color:var(--primary)">Céd. Esp: ${d.cedulaEspecialidad}</small>` : '';
+        const turno = d.horaInicioTurno && d.horaFinTurno ? `<br><small>🕒 Turno: ${d.horaInicioTurno.slice(0, 5)} - ${d.horaFinTurno.slice(0, 5)}</small>` : '';
+        return `
+          <tr>
+            <td><strong>${d.usuario.nombre} ${d.usuario.apellidoPaterno}</strong><br><small>${d.usuario.correo}</small></td>
+            <td>Emp: <code>${d.numEmpleado}</code><br><small>Céd. Prof: ${d.cedulaProfesional}</small>${cedEsp}${turno}</td>
+            <td><span class="badge badge-admin">${d.especialidad}</span></td>
+            <td><button class="btn btn-sm" onclick="abrirModalEditarDoctor('${d.usuarioId}')">✏️ Editar</button></td>
+          </tr>`;
+      }).join('');
 
-  document.getElementById('tablaDirectorioDoctores').innerHTML = doctores.map((d) => {
-    const cedEsp = d.cedulaEspecialidad ? `<br><small style="color:var(--primary)">Céd. Esp: ${d.cedulaEspecialidad}</small>` : '';
-    const turno = d.horaInicioTurno && d.horaFinTurno ? `<br><small>🕒 Turno: ${d.horaInicioTurno.slice(0, 5)} - ${d.horaFinTurno.slice(0, 5)}</small>` : '';
-    return `
-      <tr>
-        <td><strong>${d.usuario.nombre} ${d.usuario.apellidoPaterno}</strong><br><small>${d.usuario.correo}</small></td>
-        <td>Emp: <code>${d.numEmpleado}</code><br><small>Céd. Prof: ${d.cedulaProfesional}</small>${cedEsp}${turno}</td>
-        <td><span class="badge badge-admin">${d.especialidad}</span></td>
-        <td><button class="btn btn-sm" onclick="abrirModalEditarDoctor('${d.usuarioId}')">✏️ Editar</button></td>
-      </tr>`;
-  }).join('');
-
-  document.getElementById('tablaDirectorioConsultorios').innerHTML = consultorios.map((c) => `
-    <tr>
-      <td><span class="badge badge-admin">${c.especialidad}</span></td>
-      <td><strong>${c.numero}</strong><br><small>${c.ubicacionPiso}</small></td>
-      <td>${(c.doctoresAsignados || []).map((d) => `• ${d.usuario.nombre} ${d.usuario.apellidoPaterno} (${d.especialidad})`).join('<br>') || 'Sin asignar'}</td>
-      <td><strong>${formatearHorarios(c.horarios)}</strong></td>
-      <td><button class="btn btn-sm" onclick="abrirModalEditarConsultorio('${c.id}')">✏️ Editar</button></td>
-    </tr>`).join('');
-
-  document.getElementById('tablaCitas').innerHTML = citas.map((c) => `
-    <tr>
-      <td><strong>${formatearFechaLocal(c.fechaHora)}</strong></td>
-      <td>${c.paciente ? `${c.paciente.usuario.nombre} ${c.paciente.usuario.apellidoPaterno}` : ''}</td>
-      <td>${c.doctor ? `${c.doctor.usuario.nombre} ${c.doctor.usuario.apellidoPaterno}` : ''}</td>
-      <td><span class="badge badge-${c.estado}">${c.estado}</span></td>
-      <td>${c.diagnostico || 'Sin registrar'}</td>
-    </tr>`).join('');
-
-  document.getElementById('tablaSolicitudesEstudios').innerHTML = estudios.map((s) => `
-    <tr>
-      <td><strong>${s.fechaSolicitud ? s.fechaSolicitud.replace('T', ' ').slice(0, 16) : ''}</strong></td>
-      <td>${s.paciente ? `${s.paciente.usuario.nombre} ${s.paciente.usuario.apellidoPaterno}` : ''}</td>
-      <td><span class="badge badge-programada">${s.estudio?.nombreEstudio || ''}</span></td>
-      <td>${s.estudio?.descripcion || ''}</td>
-    </tr>`).join('');
-
-  document.getElementById('tablaRecetas').innerHTML = recetas.map((r) => `
-    <tr>
-      <td><strong>${r.folioFisico}</strong></td>
-      <td>${r.paciente ? `${r.paciente.usuario.nombre} ${r.paciente.usuario.apellidoPaterno}` : ''}</td>
-      <td>${(r.detalles || []).map((d) => `• ${d.medicamento} (${d.cantidadEntregar})`).join('<br>')}</td>
-      <td><span class="badge badge-${r.estado}">${r.estado}</span></td>
-      <td>${r.estado === 'pendiente' ? `<button class="btn btn-sm btn-success" onclick="surtirReceta('${r.id}')">Surtir</button>` : 'Entregada'}</td>
-    </tr>`).join('');
-}
-
-async function resolverTicketAdmin(ticketId, decision) {
-  const comentario = decision === 'aprobado'
-    ? 'Aprobado por Administración tras validar documentación.'
-    : prompt('Indica el motivo del rechazo (opcional):') || 'Rechazado por Administración.';
-
-  const res = await fetch(`${API_URL}/catalogos/tickets/${ticketId}/resolver`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ decision, respuestaAdmin: comentario }),
-  });
-
-  const data = await res.json();
-  if (!res.ok) return mostrarAlerta(data.message, 'error');
-
-  await cargarTodoAdmin();
-  mostrarAlerta(
-    decision === 'aprobado'
-      ? '¡Ticket aprobado! El Número de Empleado / Cédula del médico ha sido actualizado.'
-      : 'Ticket marcado como rechazado.',
-    'exito'
-  );
+  document.getElementById('tablaDirectorioConsultorios').innerHTML = consultorios.length === 0
+    ? '<tr><td colspan="5" style="text-align:center;">No hay consultorios registrados.</td></tr>'
+    : consultorios.map((c) => `
+        <tr>
+          <td><span class="badge badge-admin">${c.especialidad}</span></td>
+          <td><strong>${c.numero}</strong><br><small>${c.ubicacionPiso}</small></td>
+          <td>${(c.doctoresAsignados || []).map((d) => `• ${d.usuario.nombre} ${d.usuario.apellidoPaterno} <small style="color:var(--primary); font-weight:600;">(${(d.horaInicioTurno || '08:00').slice(0, 5)}–${(d.horaFinTurno || '16:00').slice(0, 5)})</small>`).join('<br>') || 'Sin asignar'}</td>
+          <td><strong>${formatearHorarios(c.horarios)}</strong></td>
+          <td><button class="btn btn-sm" onclick="abrirModalEditarConsultorio('${c.id}')">✏️ Editar</button></td>
+        </tr>`).join('');
 }
 
 function abrirModalEditarDoctor(usuarioId) {
@@ -599,22 +474,6 @@ document.getElementById('formEditarConsultorio').addEventListener('submit', asyn
   mostrarAlerta(`¡Consultorio ${data.numero} actualizado!`, 'exito');
 });
 
-document.getElementById('formEmpleadoFarmacia').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const res = await fetch(`${API_URL}/catalogos/farmaceuticos`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      nombre: document.getElementById('farNombre').value,
-      apellidoPaterno: document.getElementById('farPaterno').value,
-      apellidoMaterno: document.getElementById('farMaterno').value || undefined,
-      correo: document.getElementById('farCorreo').value,
-      password: document.getElementById('farPassword').value,
-    }),
-  });
-  if (res.ok) { e.target.reset(); mostrarAlerta('¡Personal de farmacia dado de alta!', 'exito'); }
-});
-
 document.getElementById('formEspecialidad').addEventListener('submit', async (e) => {
   e.preventDefault();
   const nombre = document.getElementById('espNombreInput').value;
@@ -655,13 +514,4 @@ document.getElementById('formEditarEspecialidad').addEventListener('submit', asy
   mostrarAlerta('¡Especialidad actualizada!', 'exito');
 });
 
-async function surtirReceta(id) {
-  const res = await fetch(`${API_URL}/farmacia/recetas/${id}/surtir`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-  });
-  if (res.ok) { await cargarTodoAdmin(); mostrarAlerta('¡Receta surtida!', 'exito'); }
-}
-
-cargarTodoAdmin();
+inicializarAdmin();

@@ -8,7 +8,7 @@ import {
   IsBoolean,
   IsArray,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateCitaDto {
   @ApiProperty({ example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
@@ -115,4 +115,25 @@ export class ResponderReubicacionDto {
     | 'lista_espera'
     | 'aceptar_nuevo_horario'
     | 'rechazar_nuevo_horario';
+}
+
+export class ReagendarCitaPacienteDto {
+  @ApiProperty({ example: '2026-12-08T10:00:00' })
+  @IsDateString()
+  nuevaFechaHora: string;
+
+  @ApiPropertyOptional({ description: 'Consultorio destino (opcional si conserva el mismo)' })
+  @IsOptional()
+  @IsUUID()
+  consultorioId?: string;
+
+  @ApiPropertyOptional({ description: 'Doctor destino (opcional si conserva el mismo)' })
+  @IsOptional()
+  @IsUUID()
+  doctorId?: string;
+
+  @ApiPropertyOptional({ description: 'ID de la notificación que originó el reagendado' })
+  @IsOptional()
+  @IsUUID()
+  notificacionId?: string;
 }

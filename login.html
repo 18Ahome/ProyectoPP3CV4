@@ -187,7 +187,6 @@
               <button type="button" class="demo-pill" onclick="llenarLoginDemo('juan.paciente@hospital.com')">👤 Paciente</button>
               <button type="button" class="demo-pill" onclick="llenarLoginDemo('maria.doctora@hospital.com')">🩺 Médico</button>
               <button type="button" class="demo-pill" onclick="llenarLoginDemo('admin@hospital.com')">👑 Admin / RH</button>
-              <!--<button type="button" class="demo-pill" onclick="llenarLoginDemo('farmacia@hospital.com')">💊 Farmacia</button>-->
             </div>
           </div>
           
@@ -293,7 +292,7 @@
   <!-- MODAL INFORMATIVO PARA CONSULTORIOS Y REGLAS (DEBAJO DEL HEADER z-40) -->
   <div id="info-modal-overlay" onclick="if(event.target === this) cerrarModalInfoLogin()" class="fixed inset-0 pt-20 bg-textMain/25 backdrop-blur-sm z-40 hidden items-center justify-center p-6">
     <div class="glass-card !max-w-3xl w-full !p-8 !bg-white/90 relative max-h-[80vh] overflow-y-auto !items-stretch">
-      <button type="button" onclick="cerrarModalInfoLogin()" class="absolute top-6 right-6 w-10 h-10 rounded-full bg-placeholder hover:bg-danger hover:text-white transition-colors font-bold text-lg">✕</button>
+      <button type="button" onclick="cerrarModalInfoLogin()" class="!absolute top-6 right-6 !z-50 cursor-pointer w-10 h-10 rounded-full bg-placeholder hover:bg-danger hover:text-white transition-colors font-bold text-lg flex items-center justify-center">✕</button>
       <div id="info-modal-content" class="w-full text-left"></div>
     </div>
   </div>

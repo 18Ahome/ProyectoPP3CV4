@@ -4,8 +4,6 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CitasModule } from './citas/citas.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
-import { EstudiosModule } from './estudios/estudios.module';
-import { FarmaciaModule } from './farmacia/farmacia.module';
 
 @Module({
   imports: [
@@ -13,16 +11,14 @@ import { FarmaciaModule } from './farmacia/farmacia.module';
       type: 'postgres',
       host: 'localhost',
       port: 5432,
-      username: 'postgres', // Usuario de PostgreSQL
-      password: '', // Normalmente va la contraseña de PostgreSQL pero lo dejamos vacío porque pg_hba.conf está en 'trust'
-      database: 'ppdb', // ppdb
+      username: 'postgres',
+      password: '',
+      database: 'ppdb',
       autoLoadEntities: true,
-      synchronize: false, // para respetar las tablas y ENUMs de SQL
+      synchronize: false,
     }),
     CitasModule,
     CatalogosModule,
-    EstudiosModule,
-    FarmaciaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

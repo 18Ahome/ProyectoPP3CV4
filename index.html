@@ -163,22 +163,22 @@
         
                 <!-- Lado Izquierdo: Contenido y CTA -->
                 <div class="flex flex-col items-start gap-6 relative z-10">
-                    <h1 class="text-5xl lg:text-6xl xl:text-7xl font-extrabold leading-[1.1] text-textMain">
-                        Cuidamos de ti con <br class="hidden lg:block"/>
+                    <h1 class="text-5xl lg:text-6xl xl:text-6xl font-extrabold leading-[1.08] tracking-tight text-textMain">
+                        Agenda médica con <br/>
                         <span class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">Tecnología y Precisión</span>
                     </h1>
 
-                    <p class="text-lg lg:text-xl text-textSec leading-relaxed max-w-lg mt-2">
-                        Agenda tus citas médicas fácilmente, consulta a los mejores especialistas y recibe atención moderna. Tu salud respaldada por un sistema exacto y sin esperas.
+                    <p class="text-lg lg:text-xl text-textSec leading-relaxed max-w-xl mt-1">
+                        Consulta horarios disponibles en bloques exactos de 30 minutos, elige especialidad y médico sin empalmes, y da seguimiento o reagenda tus consultas desde cualquier dispositivo.
                     </p>
 
-                    <div class="flex flex-col sm:flex-row gap-4 mt-6 w-full sm:w-auto">
+                    <div class="flex flex-col sm:flex-row gap-4 mt-4 w-full sm:w-auto">
                         <!-- Botón Principal -->
                         <a href="#booking-section" class="bg-gradient-to-r from-primary to-secondary text-white px-8 py-4 rounded-full font-semibold shadow-soft shadow-secondary/30 hover:opacity-90 hover:-translate-y-1 transition-all duration-300 w-full sm:w-auto text-center">
                             Agendar Cita Ahora
                         </a>
-                        <!-- Botón Secundario (Sutil) -->
-                        <button type="button" onclick="abrirModalInfo('reglas')" class="bg-white border-2 border-primary/30 text-textMain px-8 py-4 rounded-full font-semibold hover:border-warning hover:text-warning transition-all duration-300 w-full sm:w-auto text-center flex items-center justify-center gap-2">
+                        <!-- Botón Secundario -->
+                        <button type="button" onclick="abrirModalInfo('reglas')" class="bg-white border-2 border-primary/30 text-textMain px-8 py-4 rounded-full font-semibold hover:border-secondary hover:text-secondary transition-all duration-300 w-full sm:w-auto text-center flex items-center justify-center gap-2">
                             Conoce nuestras reglas de atención
                         </button>
                     </div>
@@ -245,18 +245,68 @@
         
 
         <!-- ================= GUÍA RÁPIDA (Tarjetas interactivas) ================= -->
+        <!-- ================= GUÍA RÁPIDA (Animación + Tarjetas interactivas) ================= -->
         <section class="max-w-7xl mx-auto px-6 lg:px-8 py-16">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-10 items-center">
                 
-                <!-- Columna Izquierda: Espacio reservado para la Animación -->
-                <div class="w-full h-[450px] bg-placeholder/30 rounded-[2.5rem] border-2 border-dashed border-placeholder flex flex-col items-center justify-center relative overflow-hidden group">
-                    <div class="absolute inset-0 bg-gradient-to-tr from-primary/5 to-secondary/5 animate-pulse"></div>
-                    <div class="relative z-10 text-center transition-transform group-hover:scale-105">
-                        <svg class="w-16 h-16 text-primary/40 mx-auto mb-4 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <p class="text-xl font-bold text-textSec">Espacio para Animación</p>
+                <!-- Columna Izquierda: Animación de flujo Ebersys -->
+                <div class="ebersys-demo-stage w-full h-[450px] rounded-[2.5rem] relative overflow-hidden flex items-center justify-center p-6 sm:p-8">
+                    <div class="demo-orb demo-orb-1"></div>
+                    <div class="demo-orb demo-orb-2"></div>
+                    <div class="demo-orb demo-orb-3"></div>
+
+                    <div class="demo-window">
+                        <!-- Cabecera de la mini app -->
+                        <div class="demo-window-bar">
+                            <div class="demo-dots">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <div class="demo-title">Ebersys • Agenda en Tiempo Real</div>
+                            <div class="demo-live-badge"><span class="live-dot"></span>Activo</div>
+                        </div>
+
+                        <!-- Paso 1: Especialidad y médico -->
+                        <div class="demo-step-card demo-step-1">
+                            <div class="demo-chip-icon">🩺</div>
+                            <div class="demo-step-text">
+                                <strong>Cardiología • CONS-201</strong>
+                                <span>Médico especialista • Turno matutino</span>
+                            </div>
+                            <span class="demo-pill-tag">Paso 1</span>
+                        </div>
+
+                        <!-- Paso 2: Selección de bloque de 30 min -->
+                        <div class="demo-slots-panel">
+                            <div class="demo-slots-header">
+                                <span>Horarios disponibles (30 min)</span>
+                                <span class="demo-slots-date">📅 Próxima consulta</span>
+                            </div>
+                            <div class="demo-slots-grid">
+                                <div class="demo-slot slot-free">09:00</div>
+                                <div class="demo-slot slot-busy">09:30</div>
+                                <div class="demo-slot slot-target">
+                                    10:00
+                                    <span class="demo-click-ring"></span>
+                                </div>
+                                <div class="demo-slot slot-free">10:30</div>
+                                <div class="demo-slot slot-locked">11:00</div>
+                                <div class="demo-slot slot-free">11:30</div>
+                            </div>
+                        </div>
+
+                        <!-- Paso 3 y 4: Confirmación emergente -->
+                        <div class="demo-confirm-toast">
+                            <div class="demo-confirm-check">✓</div>
+                            <div class="demo-confirm-info">
+                                <strong>¡Cita confirmada a las 10:00 hrs!</strong>
+                                <span>Horario apartado sin empalmes • Seguimiento activo</span>
+                            </div>
+                        </div>
+
+                        <!-- Barra de progreso sincronizada de los 4 pasos -->
+                        <div class="demo-progress-track">
+                            <div class="demo-progress-fill"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -265,29 +315,29 @@
                     
                     <div class="w-full text-center lg:text-left mb-2">
                         <h2 class="text-3xl lg:text-4xl font-black text-textMain tracking-tight">¿Cómo funciona?</h2>
-                        <p class="text-textSec mt-2">Sigue estos pasos para agendar tu consulta médica.</p>
+                        <p class="text-textSec mt-2">Cuatro pasos simples para agendar y gestionar tu consulta médica.</p>
                     </div>
 
                     <div class="card-container w-full justify-center lg:justify-start">
                         <div class="card card-1">
                             <h3>Paso #1</h3>
-                            <h2>Busca tu clínica</h2>
-                            <p>Encuentra a los especialistas médicos más calificados usando tu NSS o tu especialidad requerida.</p>
+                            <h2>Elige especialidad</h2>
+                            <p>Selecciona la especialidad médica, el consultorio y el doctor disponible según su turno.</p>
                         </div>
                         <div class="card card-2">
                             <h3>Paso #2</h3>
-                            <h2>Elige horario</h2>
-                            <p>Revisa la disponibilidad en tiempo real y evita solapamientos gracias a nuestra gestión estricta.</p>
+                            <h2>Escoge tu bloque</h2>
+                            <p>Consulta horarios reales en bloques de 30 minutos, libres de empalmes o bloqueos.</p>
                         </div>
                         <div class="card card-3">
                             <h3>Paso #3</h3>
                             <h2>Confirma tus datos</h2>
-                            <p>Valida tu información en la plataforma para asegurar tu lugar. Cuentas con 24 hrs para cancelar.</p>
+                            <p>Ingresa tu información y valida tu reserva al instante con un límite de 2 citas activas.</p>
                         </div>
                         <div class="card card-4">
                             <h3>Paso #4</h3>
-                            <h2>¡Cita agendada!</h2>
-                            <p>Recibe tu código QR de acceso y asiste directamente al consultorio asignado sin filas en recepción.</p>
+                            <h2>¡Listo para asistir!</h2>
+                            <p>Crea tu cuenta para dar seguimiento, cancelar a tiempo o reagendar en la misma especialidad.</p>
                         </div>
                     </div>
                     
@@ -305,23 +355,11 @@
             <div class="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-white to-transparent z-0 pointer-events-none"></div>
             <div class="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-white to-transparent z-0 pointer-events-none"></div> 
 
-            <!-- MÓDULO DE AGENDAMIENTO -->
+            <!-- MÓDULO DE AGENDAMIENTO DE CITAS MÉDICAS -->
             <section class="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 py-16" id="booking-section">
                 <div class="text-center mb-10">
                     <h2 class="text-3xl md:text-4xl font-extrabold text-textMain">Agenda tu cita ahora</h2>
-                    <p class="text-textSec mt-3 text-lg">Reserva tu espacio de forma rápida y segura.</p>
-                </div>
-
-                <!-- Selector de Tipo de Cita -->
-                <div class="flex justify-center gap-4 mb-10">
-                    <button id="btn-estudios" class="btn-toggle btn-estudios" data-text="Agendar Estudios" onclick="toggleSeleccion('estudios')">
-                        <span class="btn-content">Agendar Estudios</span>
-                        <div class="btn-color-layer"><span class="btn-content">Agendar Estudios</span></div>
-                    </button>
-                    <button id="btn-cita" class="btn-toggle btn-cita selected" data-text="Agendar Cita" onclick="toggleSeleccion('cita')">
-                        <span class="btn-content">Agendar Cita</span>
-                        <div class="btn-color-layer"><span class="btn-content">Agendar Cita</span></div>
-                    </button>
+                    <p class="text-textSec mt-3 text-lg">Reserva tu consulta médica de forma rápida y segura.</p>
                 </div>
 
                 <!-- Alerta informativa de validación superior (fija al recuadro glass) -->
@@ -411,19 +449,9 @@
                                 </div>
                             </div>
 
-                            <!-- Columna Derecha: Selección de Cita o Estudio -->
+                            <!-- Columna Derecha: Selección de Cita -->
                             <div class="flex flex-col gap-5">
                                 <h3 id="titulo-detalles-cita" class="text-xl font-bold text-textMain border-b border-white/40 pb-3 mb-2">2. Detalles de la Cita</h3>
-
-                                <!-- Selector de Estudio Clínico (Visible cuando se elige "Agendar Estudios") -->
-                                <div id="grupo-estudio-clinico" class="hidden">
-                                    <label class="block text-xs font-bold text-textMain mb-1">Estudio Clínico a Realizar <span class="text-danger">*</span></label>
-                                        <select
-                                            id="select-estudio"
-                                            onchange="actualizarInfoEstudioIndex()"
-                                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-textMain focus:outline-none focus:border-primary">
-                                        </select>
-                                </div>
 
                                 <!-- Especialidad y Consultorio -->
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
@@ -543,7 +571,7 @@
     <!-- ================= MODAL INFORMATIVO (CONSULTORIOS Y REGLAS DE ATENCIÓN) ================= -->
     <div id="info-modal-overlay" onclick="if(event.target === this) cerrarModalInfo()" class="fixed inset-0 pt-20 bg-textMain/25 backdrop-blur-sm z-40 hidden items-center justify-center p-6">
         <div class="glass-panel bg-white/90 rounded-[2rem] max-w-3xl w-full p-8 shadow-soft border border-white relative max-h-[80vh] overflow-y-auto">
-            <button type="button" onclick="cerrarModalInfo()" class="absolute top-6 right-6 w-10 h-10 rounded-full bg-placeholder hover:bg-danger hover:text-white transition-colors font-bold text-lg">✕</button>
+            <button type="button" onclick="cerrarModalInfo()" class="absolute top-6 right-6 w-10 h-10 rounded-full bg-placeholder hover:bg-danger hover:text-white transition-colors font-bold text-lg z-20 cursor-pointer">✕</button>
             <div id="info-modal-content"></div>
         </div>
     </div>
@@ -628,7 +656,7 @@
     }
     </script>
 
-    <!-- ================= LÓGICA DE INTERFAZ Y FORMULARIO (CU-08 Y CU-09) ================= -->
+    <!-- ================= LÓGICA DE INTERFAZ Y FORMULARIO DE CITAS ================= -->
     <script>
         const API_URL_INDEX = 'http://localhost:3000';
         const DIAS_SEMANA_INDEX = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
@@ -636,19 +664,9 @@
         const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
         const EXTENSIONES_INVALIDAS = /\.(comn|comm|con|cmo|gamil|hotmial)$/i;
 
-        const ESTUDIOS_BASE_SEMILLA = [
-            { nombreEstudio: 'Biometría Hemática Completa', descripcion: 'Ayuno mínimo de 8 horas. Muestra sanguínea.' },
-            { nombreEstudio: 'Química Sanguínea de 6 Elementos', descripcion: 'Ayuno estricto de 8 a 12 horas (Glucosa, Urea, Creatinina, Ácido Úrico, Colesterol y Triglicéridos).' },
-            { nombreEstudio: 'Radiografía de Tórax PA y Lateral', descripcion: 'Acudir sin objetos metálicos en cuello o pecho. No requiere ayuno.' },
-            { nombreEstudio: 'Electrocardiograma en Reposo (ECG)', descripcion: 'Evitar cafeína o ejercicio intenso 2 horas antes del estudio.' },
-            { nombreEstudio: 'Ultrasonido Abdominal Completo', descripcion: 'Ayuno de 8 horas y tomar 1 litro de agua 1 hora antes sin orinar.' }
-        ];
-
-        let tipoAgendamiento = 'cita';
         let especialidadesIndexCache = [];
         let consultoriosIndexCache = [];
         let doctoresIndexCache = [];
-        let estudiosCache = [];
         let datosReservaPendiente = null;
 
         function soloLetras(input) { input.value = input.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, ''); }
@@ -714,63 +732,6 @@
             return `${dias} de ${ordenados[0].horaInicio.slice(0, 5)} a ${ordenados[0].horaFin.slice(0, 5)} hrs`;
         }
 
-        function actualizarInfoEstudioIndex() {
-            const selectEst = document.getElementById('select-estudio');
-            if (!selectEst || tipoAgendamiento !== 'estudios') return;
-            const est = estudiosCache.find(e => String(e.id) === String(selectEst.value));
-            if (est) {
-                document.getElementById('infoIdxEspecialidad').textContent =
-                    `🔬 ${est.nombreEstudio} — Indicaciones: ${est.descripcion || 'Seguir indicaciones médicas.'}`;
-            }
-        }
-
-        function toggleSeleccion(tipo) {
-            tipoAgendamiento = tipo;
-            const btnEstudios = document.getElementById('btn-estudios');
-            const btnCita = document.getElementById('btn-cita');
-            const grupoEstudio = document.getElementById('grupo-estudio-clinico');
-            const tituloDetalles = document.getElementById('titulo-detalles-cita');
-            const btnSubmit = document.getElementById('btn-submit-booking');
-
-            if (tipo === 'estudios') {
-                btnEstudios.classList.add('selected');
-                btnCita.classList.remove('selected');
-                grupoEstudio.classList.remove('hidden');
-                tituloDetalles.textContent = '2. Detalles del Estudio Clínico y Cita Automática (CU-09)';
-                btnSubmit.textContent = 'Confirmar Estudio y Generar Cita';
-                actualizarInfoEstudioIndex();
-            } else {
-                btnCita.classList.add('selected');
-                btnEstudios.classList.remove('selected');
-                grupoEstudio.classList.add('hidden');
-                tituloDetalles.textContent = '2. Detalles de la Cita';
-                btnSubmit.textContent = 'Confirmar y Agendar Cita';
-                alCambiarConsultorioIndex();
-            }
-        }
-
-        // Si la tabla estudios_clinicos está vacía en PostgreSQL, siembra automáticamente los 5 estudios base
-        async function asegurarCatalogoEstudiosBase(listaActual) {
-            if (Array.isArray(listaActual) && listaActual.length > 0) return listaActual;
-            try {
-                for (const item of ESTUDIOS_BASE_SEMILLA) {
-                    await fetch(`${API_URL_INDEX}/estudios/catalogo`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(item)
-                    });
-                }
-                const res = await fetch(`${API_URL_INDEX}/estudios/catalogo`);
-                if (res.ok) {
-                    const nuevos = await res.json();
-                    if (Array.isArray(nuevos) && nuevos.length > 0) return nuevos;
-                }
-            } catch (e) {
-                console.warn('Usando respaldo local de estudios clínicos:', e);
-            }
-            return ESTUDIOS_BASE_SEMILLA.map((e, i) => ({ id: `est-${i + 1}`, ...e }));
-        }
-
         async function inicializarDatosCitaIndex() {
             const inputFecha = document.getElementById('idxFechaCita');
             const inputNacimiento = document.getElementById('pac-nacimiento');
@@ -789,34 +750,21 @@
             }
 
             try {
-                const [resEsp, resCon, resDoc, resEst] = await Promise.all([
+                const [resEsp, resCon, resDoc] = await Promise.all([
                     fetch(`${API_URL_INDEX}/catalogos/especialidades`),
                     fetch(`${API_URL_INDEX}/catalogos/consultorios`),
                     fetch(`${API_URL_INDEX}/catalogos/doctores`),
-                    fetch(`${API_URL_INDEX}/estudios/catalogo`),
                 ]);
 
-                // Leer una sola vez cada respuesta HTTP (evita TypeError: body stream already read)
                 especialidadesIndexCache = resEsp.ok ? await resEsp.json() : [];
                 const todosCons = resCon.ok ? await resCon.json() : [];
                 doctoresIndexCache = resDoc.ok ? await resDoc.json() : [];
-                const estudiosIniciales = resEst.ok ? await resEst.json() : [];
 
                 // Filtrar consultorios que tengan médicos de su misma especialidad
                 const consFiltrados = todosCons.filter((c) =>
                     (c.doctoresAsignados || []).some((d) => (d.especialidad || '').trim() === (c.especialidad || '').trim())
                 );
                 consultoriosIndexCache = consFiltrados.length > 0 ? consFiltrados : todosCons;
-
-                // Garantizar que siempre existan estudios clínicos para seleccionar en CU-09
-                estudiosCache = await asegurarCatalogoEstudiosBase(estudiosIniciales);
-
-                const selectEst = document.getElementById('select-estudio');
-                if (selectEst) {
-                    selectEst.innerHTML = estudiosCache
-                        .map(est => `<option value="${est.id}">${est.nombreEstudio} — ${est.descripcion || ''}</option>`)
-                        .join('');
-                }
 
                 const selectEsp = document.getElementById('idxEspecialidad');
                 if (!selectEsp) return;
@@ -848,11 +796,7 @@
 
             if (consultoriosDeEspecialidad.length === 0) {
                 selectConsultorio.innerHTML = '<option value="">Sin consultorio asignado</option>';
-                if (tipoAgendamiento === 'estudios') {
-                    actualizarInfoEstudioIndex();
-                } else {
-                    document.getElementById('infoIdxEspecialidad').textContent = espSeleccionada || 'N/A';
-                }
+                document.getElementById('infoIdxEspecialidad').textContent = espSeleccionada || 'N/A';
                 document.getElementById('infoIdxHorario').textContent = 'Sin consultorio activo para esta especialidad';
 
                 const medicosArea = doctoresIndexCache.filter((d) => (d.especialidad || '').trim() === espSeleccionada.trim());
@@ -886,11 +830,7 @@
                 (d) => (d.especialidad || '').trim() === (consultorio.especialidad || '').trim()
             );
 
-            if (tipoAgendamiento === 'estudios') {
-                actualizarInfoEstudioIndex();
-            } else {
-                document.getElementById('infoIdxEspecialidad').textContent = consultorio.especialidad;
-            }
+            document.getElementById('infoIdxEspecialidad').textContent = consultorio.especialidad;
             document.getElementById('infoIdxHorario').textContent = formatearHorarioIndex(consultorio.horarios);
             document.getElementById('infoIdxMedicos').textContent = doctoresAsignados.length > 0
                 ? doctoresAsignados.map((d) => `${d.usuario.nombre} ${d.usuario.apellidoPaterno}`).join(', ')
@@ -936,6 +876,9 @@
                     }
                     if (s.estadoSlot === 'BLOQUEADO' || s.estadoSlot === 'INACTIVO') {
                         return `<button type="button" disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border border-[#7400B8]/30 bg-[#7400B8]/15 text-[#7400B8] opacity-75 cursor-not-allowed">${s.hora}</button>`;
+                    }
+                    if (s.estadoSlot === 'PASADO') {
+                        return `<button type="button" disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border border-slate-300 bg-slate-200 text-slate-500 opacity-75 cursor-not-allowed">${s.hora}</button>`;
                     }
                     return `<button type="button" disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border border-[#900C3F]/30 bg-[#900C3F]/15 text-[#900C3F] opacity-75 cursor-not-allowed">${s.hora}</button>`;
                 }).join('');
@@ -1007,11 +950,6 @@
                 return;
             }
 
-            if (tipoAgendamiento === 'estudios' && !document.getElementById('select-estudio')?.value) {
-                mostrarAlertaFormulario('Por favor selecciona el Estudio Clínico a realizar.');
-                return;
-            }
-
             const espElegida = (document.getElementById('idxEspecialidad')?.value || '').trim().toLowerCase();
             const fechaNacStr = document.getElementById('pac-nacimiento').value;
             if (espElegida === 'pediatría' || espElegida === 'pediatria') {
@@ -1067,14 +1005,6 @@
                     return;
                 }
 
-                const creditosPac = dataPac.paciente?.creditosConfianza ?? 100;
-                if (creditosPac <= 0) {
-                    btn.innerHTML = originalText;
-                    btn.classList.remove('opacity-80', 'pointer-events-none');
-                    mostrarAlertaFormulario('Has agotado tus Créditos de Confianza (0 pts). Acude a ventanilla para reactivar tu cuenta.');
-                    return;
-                }
-
                 const resCitas = await fetch(`${API_URL_INDEX}/citas`);
                 if (resCitas.ok) {
                     const todasCitas = await resCitas.json();
@@ -1100,8 +1030,7 @@
                     correoRegistrado: dataPac.correoRegistrado,
                     doctorId: document.getElementById('idxDoctor').value,
                     consultorioId: document.getElementById('idxConsultorio').value,
-                    fechaHora: slotISO,
-                    estudioId: document.getElementById('select-estudio')?.value
+                    fechaHora: slotISO
                 };
 
                 btn.innerHTML = originalText;
@@ -1111,8 +1040,7 @@
                 const formContent = document.getElementById('booking_form');
                 const successIcon = document.getElementById('success-icon');
 
-                document.getElementById('modal-success-title').textContent =
-                    tipoAgendamiento === 'estudios' ? '¡Estudio y Cita Listos!' : '¡Datos Verificados!';
+                document.getElementById('modal-success-title').textContent = '¡Datos Verificados!';
                 
                 const stepButtons = document.getElementById('modal-step-buttons');
                 const stepPassword = document.getElementById('modal-step-password');
@@ -1128,7 +1056,7 @@
                         <button type="button" onclick="confirmarCitaExistenteYLogin()" class="px-8 py-3 font-bold text-white bg-gradient-to-r from-primary to-secondary rounded-xl shadow-soft hover:-translate-y-1 transition-all">Confirmar e Iniciar Sesión</button>
                     `;
                 } else {
-                    document.getElementById('modal-success-desc').textContent = "Su información es correcta. Si quiere dar seguimiento o reprogramar su cita/estudio, cree una cuenta ahora.";
+                    document.getElementById('modal-success-desc').textContent = "Su información es correcta. Si quiere dar seguimiento o reprogramar su cita, cree una cuenta ahora.";
                     stepButtons.innerHTML = `
                         <button type="button" onclick="closeModal(false)" class="px-8 py-3 font-bold text-textSec hover:text-accent border-2 border-white/50 bg-white/70 backdrop-blur-md rounded-xl hover:bg-white transition-all shadow-sm">No, solo agendar</button>
                         <button type="button" onclick="mostrarPasoPassword()" class="px-8 py-3 font-bold text-white bg-gradient-to-r from-primary to-secondary rounded-xl shadow-soft hover:-translate-y-1 transition-all">Crear cuenta</button>
@@ -1177,18 +1105,6 @@
 
             const dataCita = await resCita.json();
             if (!resCita.ok) throw new Error(dataCita.message || 'No se pudo agendar la cita.');
-
-            if (tipoAgendamiento === 'estudios' && datosReservaPendiente.estudioId) {
-                await fetch(`${API_URL_INDEX}/estudios/solicitudes`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        citaId: dataCita.id,
-                        pacienteId: datosReservaPendiente.usuarioId,
-                        estudioId: datosReservaPendiente.estudioId
-                    })
-                });
-            }
             return true;
         }
 
@@ -1264,12 +1180,7 @@
                     });
                     document.querySelectorAll('.i-valida').forEach(icon => icon.style.display = 'none');
                     await cargarSlotsDisponiblesIndex();
-                    mostrarAlertaPushUpIndex(
-                        tipoAgendamiento === 'estudios'
-                            ? '¡Tu estudio clínico y su cita automática han sido agendados exitosamente!'
-                            : '¡Tu cita ha sido agendada exitosamente!',
-                        'exito'
-                    );
+                    mostrarAlertaPushUpIndex('¡Tu cita ha sido agendada exitosamente!', 'exito');
                 } catch (err) {
                     ocultarModalVisual();
                     mostrarAlertaFormulario(err.message || 'Error al guardar la cita.');
@@ -1309,29 +1220,29 @@
                     </div>
                 `;
             } else {
-                content.innerHTML = `
-                    <h3 class="text-2xl font-extrabold text-textMain mb-2">📌 Reglas Oficiales de Atención y Cancelación</h3>
-                    <p class="text-textSec text-sm mb-6">Para garantizar un servicio puntual y sin esperas, nuestro sistema aplica las siguientes políticas:</p>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="p-5 rounded-2xl bg-success/10 border border-success/30">
-                            <h4 class="font-bold text-teal-900 mb-2">✅ Cancelación con &gt; 24 horas</h4>
-                            <p class="text-sm text-textSec">El horario se libera totalmente sin ningún cargo ni descuento en tus Créditos de Confianza.</p>
-                        </div>
-                        <div class="p-5 rounded-2xl bg-warning/20 border border-warning/50">
-                            <h4 class="font-bold text-amber-900 mb-2">⚠️ Cancelación entre 1 y 24 horas</h4>
-                            <p class="text-sm text-textSec">Se registra marca de reincidencia y se descuentan 15 Créditos de Confianza.</p>
-                        </div>
-                        <div class="p-5 rounded-2xl bg-danger/10 border border-danger/30">
-                            <h4 class="font-bold text-danger mb-2">🚫 Cancelación &lt; 1 hora o Inasistencia</h4>
-                            <p class="text-sm text-textSec">Se contabiliza como sanción por inasistencia y se descuentan 30 Créditos de Confianza.</p>
-                        </div>
-                        <div class="p-5 rounded-2xl bg-primary/10 border border-primary/30">
-                            <h4 class="font-bold text-primary mb-2">👶 Pediatría y Límite de Citas</h4>
-                            <p class="text-sm text-textSec">Pediatría es exclusivo para menores de 18 años. Máximo 2 citas activas simultáneas y 30 min de tolerancia.</p>
-                        </div>
-                    </div>
-                `;
-            }
+             content.innerHTML = `
+                 <h3 class="text-2xl font-extrabold text-textMain mb-2">📌 Reglas Oficiales de Atención y Cancelación</h3>
+                 <p class="text-textSec text-sm mb-6">Para garantizar un servicio puntual y sin esperas, nuestro sistema aplica las siguientes políticas:</p>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div class="p-5 rounded-2xl bg-success/10 border border-success/30">
+                         <h4 class="font-bold text-teal-900 mb-2">✅ Cancelación y Reagendado (&gt; 24h)</h4>
+                         <p class="text-sm text-textSec">Puedes cancelar o reagendar tu cita con más de 24 horas de anticipación para liberar el horario.</p>
+                     </div>
+                     <div class="p-5 rounded-2xl bg-warning/20 border border-warning/50">
+                         <h4 class="font-bold text-amber-900 mb-2">⏰ Tolerancia e Inasistencia</h4>
+                         <p class="text-sm text-textSec">Cuentas con 30 minutos de tolerancia. Cancelaciones con menos de 1 hora se registran como inasistencia.</p>
+                     </div>
+                     <div class="p-5 rounded-2xl bg-danger/10 border border-danger/30">
+                         <h4 class="font-bold text-danger mb-2">🩺 Ausencia Médica</h4>
+                         <p class="text-sm text-textSec">Si tu médico cancela o bloquea un horario por ausencia, recibirás aviso para reagendar en la misma especialidad.</p>
+                     </div>
+                     <div class="p-5 rounded-2xl bg-primary/10 border border-primary/30">
+                         <h4 class="font-bold text-primary mb-2">👶 Pediatría y Límite de Citas</h4>
+                         <p class="text-sm text-textSec">Pediatría es exclusivo para menores de 18 años. Máximo 2 citas activas simultáneas por paciente.</p>
+                     </div>
+                 </div>
+             `;
+         }
 
             overlay.classList.remove('hidden');
             overlay.classList.add('flex');

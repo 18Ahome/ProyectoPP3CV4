@@ -5,11 +5,10 @@ import {
   Patch,
   Param,
   Body,
-  Query,
   ParseUUIDPipe,
   HttpCode,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { CatalogosService } from './catalogos.service';
 import {
   LoginDto,
@@ -18,11 +17,8 @@ import {
   ActivarCuentaPacienteDto,
   UpdateDoctorAdminDto,
   CreateDoctorDto,
-  CreateEmpleadoFarmaciaDto,
   CreateConsultorioDto,
   AsignarDoctoresConsultorioDto,
-  CreateTicketSoporteDto,
-  ResolverTicketSoporteDto,
 } from './dto/create-catalogo.dto';
 
 @ApiTags('Catálogos y Autenticación')
@@ -83,7 +79,7 @@ export class CatalogosController {
   }
 
   @Patch('auth/activar-cuenta/:id')
-  @ApiOperation({ summary: 'Activar cuenta desde Login.html con prellenado y nueva contraseña' })
+  @ApiOperation({ summary: 'Activar cuenta de paciente invitado con nueva contraseña' })
   async activarCuentaPaciente(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ActivarCuentaPacienteDto,
@@ -113,46 +109,12 @@ export class CatalogosController {
   }
 
   @Patch('doctores/:id')
-  @ApiOperation({ summary: 'Modificar correo o especialidad (Nombre, Empleado y Cédulas protegidos)' })
+  @ApiOperation({ summary: 'Modificar correo, turno o especialidad (Nombre, Empleado y Cédulas protegidos)' })
   async actualizarDoctor(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDoctorAdminDto,
   ) {
     return await this.catalogosService.actualizarDoctor(id, dto);
-  }
-
-  @Get('tickets')
-  @ApiOperation({ summary: 'Listar tickets de soporte técnico para cédulas y núm. de empleado' })
-  @ApiQuery({ name: 'doctorId', required: false })
-  async obtenerTickets(@Query('doctorId') doctorId?: string) {
-    return await this.catalogosService.obtenerTicketsSoporte(doctorId);
-  }
-
-  @Post('tickets')
-  @ApiOperation({ summary: 'Médico crea ticket de soporte solicitando cambio de Cédula o Núm. Empleado' })
-  async crearTicket(@Body() dto: CreateTicketSoporteDto) {
-    return await this.catalogosService.crearTicketSoporte(dto);
-  }
-
-  @Patch('tickets/:id/resolver')
-  @ApiOperation({ summary: 'Admin aprueba/rechaza ticket (Aprobación actualiza cédula o núm. empleado)' })
-  async resolverTicket(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ResolverTicketSoporteDto,
-  ) {
-    return await this.catalogosService.resolverTicketSoporte(id, dto);
-  }
-
-  @Get('farmaceuticos')
-  @ApiOperation({ summary: 'Listar empleados de farmacia' })
-  async obtenerEmpleadosFarmacia() {
-    return await this.catalogosService.obtenerEmpleadosFarmacia();
-  }
-
-  @Post('farmaceuticos')
-  @ApiOperation({ summary: 'Alta de empleado de farmacia (Solo Admin/RH)' })
-  async crearEmpleadoFarmacia(@Body() dto: CreateEmpleadoFarmaciaDto) {
-    return await this.catalogosService.crearEmpleadoFarmacia(dto);
   }
 
   @Get('consultorios')

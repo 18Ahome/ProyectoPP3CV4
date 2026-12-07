@@ -180,7 +180,6 @@ function redirigirSegunRol(user) {
     paciente: 'paciente.html',
     doctor: 'medico.html',
     admin: 'admin.html',
-    //empleado_farmacia: 'admin.html'
   };
 
   const destino = rutasPorRol[user.rol] || 'paciente.html';
@@ -433,20 +432,20 @@ async function abrirModalInfoLogin(tipo) {
       <p class="text-textSec text-sm mb-6">Para garantizar un servicio puntual y sin esperas, nuestro sistema aplica las siguientes políticas:</p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="p-5 rounded-2xl bg-success/10 border border-success/30">
-          <h4 class="font-bold text-teal-900 mb-2">✅ Cancelación con &gt; 24 horas</h4>
-          <p class="text-sm text-textSec">El horario se libera totalmente sin ningún cargo ni marca en el historial del paciente.</p>
+          <h4 class="font-bold text-teal-900 mb-2">✅ Cancelación y Reagendado (&gt; 24h)</h4>
+          <p class="text-sm text-textSec">Puedes cancelar o reagendar tu cita con más de 24 horas de anticipación para liberar el horario.</p>
         </div>
         <div class="p-5 rounded-2xl bg-warning/20 border border-warning/50">
-          <h4 class="font-bold text-amber-900 mb-2">⚠️ Cancelación entre 1 y 24 horas</h4>
-          <p class="text-sm text-textSec">Se registra una marca preventiva de reincidencia en el expediente de agenda.</p>
+          <h4 class="font-bold text-amber-900 mb-2">⏰ Tolerancia e Inasistencia</h4>
+          <p class="text-sm text-textSec">Cuentas con 30 minutos de tolerancia. Cancelaciones con menos de 1 hora se registran como inasistencia.</p>
         </div>
         <div class="p-5 rounded-2xl bg-danger/10 border border-danger/30">
-          <h4 class="font-bold text-danger mb-2">🚫 Cancelación &lt; 1 hora o Inasistencia</h4>
-          <p class="text-sm text-textSec">Se contabiliza como sanción por inasistencia al no permitir reasignar el espacio médico.</p>
+          <h4 class="font-bold text-danger mb-2">🩺 Ausencia Médica</h4>
+          <p class="text-sm text-textSec">Si tu médico cancela o bloquea un horario por ausencia, recibirás aviso para reagendar en la misma especialidad.</p>
         </div>
         <div class="p-5 rounded-2xl bg-primary/10 border border-primary/30">
-          <h4 class="font-bold text-primary mb-2">🩺 Reagendamiento por Médico</h4>
-          <p class="text-sm text-textSec">Si tu médico debe ausentarse por urgencia, recibirás notificación inmediata y prioridad sin penalización.</p>
+          <h4 class="font-bold text-primary mb-2">👶 Pediatría y Límite de Citas</h4>
+          <p class="text-sm text-textSec">Pediatría es exclusivo para menores de 18 años. Máximo 2 citas activas simultáneas por paciente.</p>
         </div>
       </div>
     `;

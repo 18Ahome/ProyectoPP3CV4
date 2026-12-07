@@ -5,18 +5,15 @@ import {
   Column,
   OneToOne,
   OneToMany,
-  ManyToOne,
   ManyToMany,
   JoinColumn,
   JoinTable,
-  CreateDateColumn,
 } from 'typeorm';
 import { HorarioConsultorio } from '../../citas/entities/horario-consultorio.entity';
 
 export enum SistemaRol {
   PACIENTE = 'paciente',
   DOCTOR = 'doctor',
-  EMPLEADO_FARMACIA = 'empleado_farmacia',
   ADMIN = 'admin',
 }
 
@@ -71,24 +68,9 @@ export class Paciente {
   @Column({ type: 'varchar', length: 20, nullable: true })
   telefono: string | null;
 
-  @Column({ name: 'flag_reincidencia', type: 'boolean', default: false })
-  flagReincidencia: boolean;
-
-  @Column({ name: 'conteo_reincidencias', type: 'int', default: 0 })
-  conteoReincidencias: number;
-
-  @Column({ name: 'conteo_sanciones', type: 'int', default: 0 })
-  conteoSanciones: number;
-
-  @Column({ name: 'lista_espera_prioritaria', type: 'boolean', default: false })
-  listaEsperaPrioritaria: boolean;
-
   @OneToOne(() => Usuario, { eager: true })
   @JoinColumn({ name: 'usuario_id' })
   usuario: Usuario;
-
-  @Column({ name: 'creditos_confianza', type: 'int', default: 100 })
-  creditosConfianza: number;
 }
 
 @Entity('personal_salud')
@@ -147,7 +129,7 @@ export class Consultorio {
   horarios: HorarioConsultorio[];
 }
 
-// Catálogo Oficial Ampliado de Especialidades Médicas (No se escriben manualmente)
+// Catálogo Oficial de Especialidades Médicas (No se escriben manualmente)
 export const CATALOGO_OFICIAL_ESPECIALIDADES = [
   'Medicina General',
   'Cardiología',
@@ -176,40 +158,3 @@ export const CATALOGO_OFICIAL_ESPECIALIDADES = [
   'Cirugía Plástica y Reconstructiva',
   'Medicina Física y Rehabilitación',
 ] as const;
-
-@Entity('tickets_soporte')
-export class TicketSoporte {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @Column({ name: 'doctor_id', type: 'uuid' })
-  doctorId: string;
-
-  @ManyToOne(() => PersonalSalud, { eager: true, onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'doctor_id' })
-  doctor: PersonalSalud;
-
-  @Column({ type: 'text' })
-  motivo: string;
-
-  @Column({ name: 'nuevo_num_empleado', type: 'varchar', length: 8, nullable: true })
-  nuevoNumEmpleado: string | null;
-
-  @Column({ name: 'nueva_cedula_profesional', type: 'varchar', length: 8, nullable: true })
-  nuevaCedulaProfesional: string | null;
-
-  @Column({ name: 'nueva_cedula_especialidad', type: 'varchar', length: 8, nullable: true })
-  nuevaCedulaEspecialidad: string | null;
-
-  @Column({ length: 20, default: 'pendiente' })
-  estado: 'pendiente' | 'aprobado' | 'rechazado';
-
-  @Column({ name: 'respuesta_admin', type: 'text', nullable: true })
-  respuestaAdmin: string | null;
-
-  @CreateDateColumn({ name: 'fecha_creacion', type: 'timestamp' })
-  fechaCreacion: Date;
-
-  @Column({ name: 'fecha_resolucion', type: 'timestamp', nullable: true })
-  fechaResolucion: Date | null;
-}

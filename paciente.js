@@ -1,5 +1,6 @@
 const API_URL = 'http://localhost:3000';
 const NOMBRES_DIAS = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
+
 function formatearFechaLocal(fechaISO) {
   if (!fechaISO) return '';
   const d = new Date(fechaISO);
@@ -12,10 +13,15 @@ function formatearFechaLocal(fechaISO) {
   return `${anio}-${mes}-${dia} ${hrs}:${min}`;
 }
 
+function obtenerFechaLocalHoy() {
+  const hoy = new Date();
+  return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+}
+
 let usuarioActual = null;
 let listaConsultoriosCache = [];
 let listaDoctoresCache = [];
-let listaRecetasCache = [];
+let listaCitasCache = [];
 
 function asegurarEstilosToast() {
   if (document.getElementById('ebersys-toast-styles')) return;
@@ -65,7 +71,7 @@ function mostrarAlerta(texto, tipo = 'error') {
   const dialogAbierto = document.querySelector('dialog[open]');
   const nodoPadre = dialogAbierto || document.body;
 
-  let contenedor = nodoPadre.querySelector('.ebersys-toast-container');
+  let contenedor = nodoPadre.querySelector(':scope > .ebersys-toast-container');
   if (!contenedor) {
     contenedor = document.createElement('div');
     contenedor.className = 'ebersys-toast-container';
@@ -105,26 +111,6 @@ function formatearHorarios(horarios) {
   return `${dias} de ${ordenados[0].horaInicio.slice(0, 5)} a ${ordenados[0].horaFin.slice(0, 5)} hrs`;
 }
 
-function cambiarVista(vista) {
-  document.getElementById('vistaCitas').classList.toggle('hidden', vista !== 'citas');
-  document.getElementById('vistaEstudios').classList.toggle('hidden', vista !== 'estudios');
-  document.getElementById('vistaFarmacia').classList.toggle('hidden', vista !== 'farmacia');
-
-  document.getElementById('btnTabCitas').classList.toggle('active', vista === 'citas');
-  document.getElementById('btnTabEstudios').classList.toggle('active', vista === 'estudios');
-  document.getElementById('btnTabFarmacia').classList.toggle('active', vista === 'farmacia');
-
-  const titulosPac = {
-    citas: ['Portal del Paciente — Mis Citas Médicas', 'Agendamiento de consultas (máx. 2 activas) y seguimiento de Créditos de Confianza'],
-    estudios: ['Estudios Clínicos y Solicitud de Análisis (CU-09 / CU-15)', 'Solicita análisis con generación automática de cita y consulta el estado de tus resultados'],
-    farmacia: ['Mis Recetas Médicas (CU-10)', 'Consulta tus recetas autorizadas/surtidas y pendientes por folio físico'],
-  };
-  const h1 = document.querySelector('.workspace-header h1');
-  const sub = document.querySelector('.workspace-header .subtitle');
-  if (h1 && titulosPac[vista]) h1.textContent = titulosPac[vista][0];
-  if (sub && titulosPac[vista]) sub.textContent = titulosPac[vista][1];
-}
-
 function cerrarSesion() {
   localStorage.removeItem('hospital_sesion');
   window.location.href = 'login.html';
@@ -132,8 +118,7 @@ function cerrarSesion() {
 
 async function inicializarPaciente() {
   asegurarEstilosToast();
-  const hoy = new Date();
-  const fechaLocalHoy = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+  const fechaLocalHoy = obtenerFechaLocalHoy();
   const inputFecha = document.getElementById('inputFechaCita');
   if (inputFecha) {
     inputFecha.min = fechaLocalHoy;
@@ -149,7 +134,8 @@ async function inicializarPaciente() {
   usuarioActual = JSON.parse(sesion);
   document.getElementById('lblNombreUsuario').textContent = `${usuarioActual.nombre} ${usuarioActual.apellidoPaterno}`;
 
-  await Promise.all([cargarCatalogos(), cargarCitas(), cargarEstudios(), cargarRecetas(), cargarNotificacionesUI()]);
+  await cargarCatalogos();
+  await Promise.all([cargarCitas(), cargarNotificacionesUI()]);
 }
 
 async function cargarCatalogos() {
@@ -172,50 +158,17 @@ async function cargarCatalogos() {
     usuarioActual.id = miPerfil.usuarioId;
     localStorage.setItem('hospital_sesion', JSON.stringify(usuarioActual));
 
-    const creditos = miPerfil.creditosConfianza ?? 100;
-
     document.getElementById('selectPaciente').innerHTML =
       `<option value="${miPerfil.usuarioId}">${miPerfil.usuario.nombre} ${miPerfil.usuario.apellidoPaterno} (NSS: ${miPerfil.numSeguridadSocial})</option>`;
-
-    if (document.getElementById('kpiReincidencias')) {
-      document.getElementById('kpiReincidencias').textContent = miPerfil.conteoReincidencias || 0;
-    }
-    if (document.getElementById('kpiSanciones')) {
-      document.getElementById('kpiSanciones').textContent = miPerfil.conteoSanciones || 0;
-    }
-
-    // Inyectar o actualizar tarjeta KPI de Créditos de Confianza en el grid superior
-    const kpiGrid = document.querySelector('.kpi-grid');
-    if (kpiGrid && !document.getElementById('kpiCardCreditos')) {
-      const cardCreditos = document.createElement('div');
-      cardCreditos.id = 'kpiCardCreditos';
-      cardCreditos.className = 'kpi-card kpi-lavender';
-      cardCreditos.innerHTML = `
-        <div class="kpi-top">
-          <div class="kpi-avatar">💳</div>
-          <span class="kpi-pill">Confianza</span>
-        </div>
-        <div class="kpi-label">Créditos Disponibles</div>
-        <div class="kpi-value" id="kpiCreditosValor">${creditos} / 100</div>
-      `;
-      kpiGrid.prepend(cardCreditos);
-    } else if (document.getElementById('kpiCreditosValor')) {
-      document.getElementById('kpiCreditosValor').textContent = `${creditos} / 100`;
-    }
-
-    const badges = [
-      `<span class="badge badge-programada" style="font-weight:800;">💳 CRÉDITOS: ${creditos} / 100</span>`,
-    ];
-    if (miPerfil.listaEsperaPrioritaria) badges.push(`<span class="badge badge-doctor">⭐ Lista Espera Prioritaria</span>`);
-    if (miPerfil.flagReincidencia) badges.push(`<span class="badge badge-pendiente">⚠️ Reincidencias: ${miPerfil.conteoReincidencias}</span>`);
-    if (miPerfil.conteoSanciones > 0) badges.push(`<span class="badge badge-cancelada">🚫 Sanciones: ${miPerfil.conteoSanciones}</span>`);
-    const lblFlags = document.getElementById('lblFlagsPaciente');
-    if (lblFlags) lblFlags.innerHTML = badges.join(' ');
   }
 
-  // Solo mostrar consultorios que tengan médicos asignados de su especialidad
-  const consultoriosValidos = listaConsultoriosCache.filter(
-    (c) => (c.doctoresAsignados || []).some((d) => (d.especialidad || '').trim() === (c.especialidad || '').trim())
+  const selectCon = document.getElementById('selectConsultorio');
+  if (!selectCon) return;
+
+  const consultoriosValidos = listaConsultoriosCache.filter((c) =>
+    (c.doctoresAsignados || []).some(
+      (d) => (d.especialidad || '').trim() === (c.especialidad || '').trim(),
+    ),
   );
   const listaUsar = consultoriosValidos.length > 0 ? consultoriosValidos : listaConsultoriosCache;
 
@@ -226,13 +179,21 @@ async function cargarCatalogos() {
     grupos[esp].push(c);
   }
 
-  const selectCon = document.getElementById('selectConsultorio');
-  if (selectCon) {
-    selectCon.innerHTML = Object.keys(grupos)
-      .map((esp) => `<optgroup label="🩺 ${esp}">${grupos[esp].map((c) => `<option value="${c.id}">${c.numero} (${c.ubicacionPiso})</option>`).join('')}</optgroup>`)
-      .join('');
-    actualizarInfoConsultorioCita();
+  const seleccionPrevia = selectCon.value;
+  selectCon.innerHTML = Object.keys(grupos)
+    .map(
+      (esp) =>
+        `<optgroup label="🩺 ${esp}">${grupos[esp]
+          .map((c) => `<option value="${c.id}">${c.numero} (${c.ubicacionPiso})</option>`)
+          .join('')}</optgroup>`,
+    )
+    .join('');
+
+  if (seleccionPrevia && [...selectCon.options].some((o) => o.value === seleccionPrevia)) {
+    selectCon.value = seleccionPrevia;
   }
+
+  actualizarInfoConsultorioCita();
 }
 
 function actualizarInfoConsultorioCita() {
@@ -245,11 +206,14 @@ function actualizarInfoConsultorioCita() {
   );
 
   document.getElementById('infoHorarioConsultorio').innerHTML = `
-    <strong>📌 Especialidad:</strong> ${consultorio.especialidad}<br>
-    <strong>🕒 Horario de atención:</strong> ${formatearHorarios(consultorio.horarios)}<br>
-    <strong>🩺 Médicos asignados:</strong> ${doctores.map((d) => `${d.usuario.nombre} ${d.usuario.apellidoPaterno} (Turno: ${(d.horaInicioTurno || '08:00').slice(0,5)}-${(d.horaFinTurno || '16:00').slice(0,5)})`).join(', ') || 'Sin médicos asignados'}
-  `;
-  document.getElementById('selectDoctor').innerHTML = doctores
+  <strong>📌 Especialidad:</strong> ${consultorio.especialidad}<br>
+  <strong>🕒 Horario del consultorio:</strong> ${formatearHorarios(consultorio.horarios)}<br>
+  <strong>🩺 Médicos asignados:</strong> ${doctores.map((d) => `${d.usuario.nombre} ${d.usuario.apellidoPaterno} (Turno: ${(d.horaInicioTurno || '08:00').slice(0, 5)}-${(d.horaFinTurno || '16:00').slice(0, 5)})`).join(', ') || 'Sin médicos asignados'}
+  <div id="infoHorarioEfectivo" style="margin-top:0.35rem; padding-top:0.35rem; border-top:1px dashed rgba(35,113,186,0.25);"></div>
+`;
+
+  const selectDoc = document.getElementById('selectDoctor');
+  selectDoc.innerHTML = doctores
     .map((d) => `<option value="${d.usuarioId}">${d.usuario.nombre} ${d.usuario.apellidoPaterno} - ${d.especialidad}</option>`)
     .join('');
 
@@ -260,6 +224,22 @@ async function cargarSlotsDisponiblesUI() {
   const consultorioId = document.getElementById('selectConsultorio').value;
   const doctorId = document.getElementById('selectDoctor').value;
   const fecha = document.getElementById('inputFechaCita').value;
+  
+  const boxEfectivo = document.getElementById('infoHorarioEfectivo');
+  const consultorioActual = listaConsultoriosCache.find((c) => c.id === consultorioId);
+  const doctorActual = (consultorioActual?.doctoresAsignados || []).find((d) => d.usuarioId === doctorId);
+  if (boxEfectivo && consultorioActual && doctorActual && consultorioActual.horarios?.length > 0) {
+    const iniCon = consultorioActual.horarios[0].horaInicio.slice(0, 5);
+    const finCon = consultorioActual.horarios[0].horaFin.slice(0, 5);
+    const iniDoc = (doctorActual.horaInicioTurno || '08:00').slice(0, 5);
+    const finDoc = (doctorActual.horaFinTurno || '16:00').slice(0, 5);
+    const iniReal = iniCon > iniDoc ? iniCon : iniDoc;
+    const finReal = finCon < finDoc ? finCon : finDoc;
+    boxEfectivo.innerHTML = iniReal < finReal
+      ? `<strong>✅ Horario efectivo con ${doctorActual.usuario.nombre}:</strong> ${iniReal} a ${finReal} hrs <small>(bloques de 30 min)</small>`
+      : `<strong style="color:var(--danger);">⚠️ Sin horario coincidente entre consultorio y médico.</strong>`;
+  }
+
   const contenedor = document.getElementById('contenedorSlots');
   document.getElementById('inputSlotSeleccionado').value = '';
 
@@ -287,19 +267,217 @@ function seleccionarSlot(fechaHoraISO, btn) {
   btn.classList.add('selected');
 }
 
+/* ================= MODAL DEDICADO DE REAGENDADO ================= */
+
+function abrirModalReagendar(notifId = null, citaId = null) {
+  let cita = citaId ? listaCitasCache.find((c) => c.id === citaId) : null;
+  if (!cita) {
+    cita = listaCitasCache.find((c) => c.estado === 'cancelada_medico');
+  }
+  if (!cita) {
+    return mostrarAlerta('No se encontró la cita seleccionada para reagendar.', 'error');
+  }
+
+  const ahora = new Date();
+  const fechaCitaObj = new Date(cita.fechaHora);
+  const horasRestantes = (fechaCitaObj.getTime() - ahora.getTime()) / (1000 * 60 * 60);
+
+  if (cita.estado === 'programada' && horasRestantes <= 24) {
+    const hrsTexto = Math.max(0, horasRestantes).toFixed(1);
+    return mostrarAlerta(
+      `No puedes reagendar esta cita porque faltan ${hrsTexto} hrs. El reagendado de citas activas solo está permitido con más de 24 horas de anticipación.`,
+      'error',
+    );
+  }
+
+  const esAusenciaMedica = cita.estado === 'cancelada_medico';
+  const consultorioOrigen =
+    cita.consultorio || listaConsultoriosCache.find((c) => c.id === cita.consultorioId);
+  const especialidadOrigen = consultorioOrigen?.especialidad || 'Medicina General';
+  const docOrigenNombre = cita.doctor
+    ? `${cita.doctor.usuario.nombre} ${cita.doctor.usuario.apellidoPaterno}`
+    : 'Médico asignado';
+
+  document.getElementById('reagCitaId').value = cita.id;
+  document.getElementById('reagNotifId').value = notifId || '';
+  document.getElementById('reagEspecialidadFija').value = `🩺 ${especialidadOrigen}`;
+
+  // Diferenciación visual clara del modal
+  const header = document.getElementById('modalReagendarHeader');
+  const badge = document.getElementById('modalReagendarBadge');
+  const titulo = document.getElementById('tituloModalReagendar');
+
+  if (esAusenciaMedica) {
+    header.className = 'modal-reagendar-header modo-ausencia';
+    badge.className = 'badge badge-cancelada_medico';
+    badge.textContent = '⚠️ AUSENCIA MÉDICA';
+    titulo.textContent = 'Reagendar Cita Cancelada por Médico';
+  } else {
+    header.className = 'modal-reagendar-header modo-paciente';
+    badge.className = 'badge badge-doctor';
+    badge.textContent = '📅 CITA ACTIVA (>24H)';
+    titulo.textContent = 'Reagendar Cita Programada';
+  }
+
+  document.getElementById('resumenCitaOriginal').innerHTML = `
+    <strong>Cita original:</strong> ${formatearFechaLocal(cita.fechaHora)} hrs<br>
+    <strong>Médico / Consultorio:</strong> ${docOrigenNombre} — ${consultorioOrigen?.numero || ''}<br>
+    <small style="color:var(--muted);">Puedes elegir otra fecha, horario, consultorio o médico únicamente dentro de <strong>${especialidadOrigen}</strong>.</small>
+  `;
+
+  // Filtrar consultorios estrictamente a la misma especialidad
+  const espNorm = especialidadOrigen.trim().toLowerCase();
+  const consultoriosMismaEsp = listaConsultoriosCache.filter(
+    (c) =>
+      (c.especialidad || '').trim().toLowerCase() === espNorm &&
+      (c.doctoresAsignados || []).some((d) => (d.especialidad || '').trim().toLowerCase() === espNorm),
+  );
+
+  const selectCon = document.getElementById('reagSelectConsultorio');
+  selectCon.innerHTML = consultoriosMismaEsp
+    .map((c) => `<option value="${c.id}">${c.numero} (${c.ubicacionPiso}) — ${c.especialidad}</option>`)
+    .join('');
+
+  if (cita.consultorioId && [...selectCon.options].some((o) => o.value === cita.consultorioId)) {
+    selectCon.value = cita.consultorioId;
+  }
+
+  const hoyLocal = obtenerFechaLocalHoy();
+  const fechaCitaStr = formatearFechaLocal(cita.fechaHora).slice(0, 10);
+  const inputFechaModal = document.getElementById('reagInputFecha');
+  inputFechaModal.min = hoyLocal;
+  inputFechaModal.value = fechaCitaStr >= hoyLocal ? fechaCitaStr : hoyLocal;
+
+  actualizarDoctoresModalReagendar(cita.doctorId);
+  document.getElementById('modalReagendarCita').showModal();
+}
+
+function cerrarModalReagendar() {
+  const modal = document.getElementById('modalReagendarCita');
+  if (modal && modal.open) modal.close();
+}
+
+function actualizarDoctoresModalReagendar(doctorIdPreseleccionar = null) {
+  const consultorioId = document.getElementById('reagSelectConsultorio').value;
+  const consultorio = listaConsultoriosCache.find((c) => c.id === consultorioId);
+  if (!consultorio) return;
+
+  const doctores = (consultorio.doctoresAsignados || []).filter(
+    (d) => (d.especialidad || '').trim() === (consultorio.especialidad || '').trim(),
+  );
+
+  document.getElementById('reagInfoConsultorio').innerHTML = `
+    <strong>🕒 Horario:</strong> ${formatearHorarios(consultorio.horarios)}<br>
+    <strong>🩺 Médicos en ${consultorio.numero}:</strong> ${doctores.map((d) => `${d.usuario.nombre} ${d.usuario.apellidoPaterno} (${(d.horaInicioTurno || '08:00').slice(0, 5)}-${(d.horaFinTurno || '16:00').slice(0, 5)})`).join(', ') || 'Sin médicos'}
+  `;
+
+  const selectDoc = document.getElementById('reagSelectDoctor');
+  selectDoc.innerHTML = doctores
+    .map((d) => `<option value="${d.usuarioId}">${d.usuario.nombre} ${d.usuario.apellidoPaterno} - ${d.especialidad}</option>`)
+    .join('');
+
+  if (doctorIdPreseleccionar && [...selectDoc.options].some((o) => o.value === doctorIdPreseleccionar)) {
+    selectDoc.value = doctorIdPreseleccionar;
+  }
+
+  cargarSlotsModalReagendar();
+}
+
+async function cargarSlotsModalReagendar() {
+  const consultorioId = document.getElementById('reagSelectConsultorio').value;
+  const doctorId = document.getElementById('reagSelectDoctor').value;
+  const fecha = document.getElementById('reagInputFecha').value;
+  const contenedor = document.getElementById('reagContenedorSlots');
+  document.getElementById('reagSlotSeleccionado').value = '';
+
+  if (!consultorioId || !doctorId || !fecha) return;
+  const res = await fetch(`${API_URL}/citas/slots-disponibles?consultorioId=${consultorioId}&doctorId=${doctorId}&fecha=${fecha}`);
+  const slots = await res.json();
+
+  if (!Array.isArray(slots) || slots.length === 0) {
+    const consultorio = listaConsultoriosCache.find((c) => c.id === consultorioId);
+    contenedor.innerHTML = `<span style="grid-column: 1 / -1; color: var(--danger); font-weight: 600; font-size: 0.82rem;">⚠️ Sin servicio en este día (Horario: ${formatearHorarios(consultorio?.horarios)}).</span>`;
+    return;
+  }
+
+  contenedor.innerHTML = slots.map((s) => {
+    if (s.disponible) return `<button type="button" class="slot-btn" onclick="seleccionarSlotModalReagendar('${s.fechaHoraISO}', this)">${s.hora}</button>`;
+    const clase = (s.estadoSlot === 'BLOQUEADO' || s.estadoSlot === 'INACTIVO') ? 'slot-bloqueado' : (s.estadoSlot === 'PASADO' ? 'slot-pasado' : 'slot-ocupado');
+    return `<button type="button" class="slot-btn ${clase}" disabled>${s.hora}<br><small style="font-size:0.65rem">${s.estadoSlot}</small></button>`;
+  }).join('');
+}
+
+function seleccionarSlotModalReagendar(fechaHoraISO, btn) {
+  document.getElementById('reagSlotSeleccionado').value = fechaHoraISO;
+  document.querySelectorAll('#reagContenedorSlots .slot-btn').forEach((b) => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+const formReagendarCita = document.getElementById('formReagendarCita');
+if (formReagendarCita) {
+  formReagendarCita.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const citaId = document.getElementById('reagCitaId').value;
+    const notifId = document.getElementById('reagNotifId').value;
+    const nuevaFechaHora = document.getElementById('reagSlotSeleccionado').value;
+
+    if (!nuevaFechaHora) {
+      return mostrarAlerta('Selecciona un bloque de horario disponible (verde) para confirmar el reagendado.', 'error');
+    }
+
+    const res = await fetch(`${API_URL}/citas/${citaId}/reagendar-paciente`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nuevaFechaHora,
+        consultorioId: document.getElementById('reagSelectConsultorio').value,
+        doctorId: document.getElementById('reagSelectDoctor').value,
+        notificacionId: notifId || undefined,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return mostrarAlerta(data.message, 'error');
+
+    cerrarModalReagendar();
+    mostrarAlerta(data.mensaje || '¡Cita reagendada exitosamente!', 'exito');
+    await cargarCatalogos();
+    await Promise.all([cargarCitas(), cargarSlotsDisponiblesUI(), cargarNotificacionesUI()]);
+  });
+}
+
+/* ================= LISTADO, AGENDADO Y CANCELACIÓN ================= */
+
 async function cargarCitas() {
   const res = await fetch(`${API_URL}/citas`);
   const todas = await res.json();
   const ahora = new Date();
   const misCitas = usuarioActual ? todas.filter((c) => c.pacienteId === usuarioActual.id) : todas;
+  listaCitasCache = misCitas;
 
-  // Solo contar como activas las citas programadas cuya fecha/hora sea futura
   const citasActivasVigentes = misCitas.filter(
     (c) => c.estado === 'programada' && new Date(c.fechaHora) > ahora
+  );
+  const citasFinalizadas = misCitas.filter((c) => c.estado === 'finalizada');
+  const citasPorReagendar = misCitas.filter((c) => c.estado === 'cancelada_medico');
+  const citasCanceladasOFaltas = misCitas.filter(
+    (c) =>
+      c.estado === 'cancelada' ||
+      c.estado === 'inasistencia' ||
+      (c.estado === 'programada' && ahora > new Date(new Date(c.fechaHora).getTime() + 30 * 60 * 1000))
   );
 
   const kpiCitasActivas = document.getElementById('kpiCitasActivas');
   if (kpiCitasActivas) kpiCitasActivas.textContent = `${citasActivasVigentes.length} / 2`;
+
+  const kpiFinalizadas = document.getElementById('kpiCitasFinalizadas');
+  if (kpiFinalizadas) kpiFinalizadas.textContent = citasFinalizadas.length;
+
+  const kpiPorReagendar = document.getElementById('kpiPorReagendar');
+  if (kpiPorReagendar) kpiPorReagendar.textContent = citasPorReagendar.length;
+
+  const kpiCanceladas = document.getElementById('kpiCitasCanceladas');
+  if (kpiCanceladas) kpiCanceladas.textContent = citasCanceladasOFaltas.length;
 
   const tbody = document.getElementById('tablaCitas');
   if (!tbody) return;
@@ -310,6 +488,7 @@ async function cargarCitas() {
         const fechaCitaObj = new Date(c.fechaHora);
         const limiteTolerancia = new Date(fechaCitaObj.getTime() + 30 * 60 * 1000);
         const yaPaso = ahora > limiteTolerancia;
+        const horasRestantes = (fechaCitaObj.getTime() - ahora.getTime()) / (1000 * 60 * 60);
         const fecha = formatearFechaLocal(c.fechaHora);
         const pac = c.paciente ? `${c.paciente.usuario.nombre} ${c.paciente.usuario.apellidoPaterno}` : '';
         const doc = c.doctor ? `${c.doctor.usuario.nombre} ${c.doctor.usuario.apellidoPaterno}` : '';
@@ -319,7 +498,12 @@ async function cargarCitas() {
 
         let acciones = '<span style="color:#94a3b8; font-size:0.8rem;">Cerrada</span>';
         if (c.estado === 'programada' && !yaPaso) {
-          acciones = `<button class="btn btn-sm btn-danger" onclick="cancelarCita('${c.id}')">Cancelar Cita</button>`;
+          const btnReagendarPac = horasRestantes > 24
+            ? `<button class="btn btn-sm btn-warning" onclick="abrirModalReagendar(null, '${c.id}')">📅 Reagendar</button>`
+            : `<button class="btn btn-sm btn-locked" onclick="abrirModalReagendar(null, '${c.id}')" title="Solo permitido con más de 24h de anticipación">🔒 Reagendar (&gt;24h)</button>`;
+          acciones = `${btnReagendarPac}<button class="btn btn-sm btn-danger" onclick="cancelarCita('${c.id}')">Cancelar Cita</button>`;
+        } else if (c.estado === 'cancelada_medico') {
+          acciones = `<button class="btn btn-sm btn-warning" onclick="abrirModalReagendar(null, '${c.id}')">🔄 Reagendar (Ausencia)</button>`;
         } else if (yaPaso && c.estado === 'programada') {
           acciones = `<span style="color:#94a3b8; font-size:0.8rem;">🔒 Fecha vencida</span>`;
         }
@@ -347,202 +531,24 @@ if (formCita) {
         fechaHora,
       }),
     });
+
     const data = await res.json();
     if (!res.ok) return mostrarAlerta(data.message, 'error');
+
     mostrarAlerta('¡Cita agendada exitosamente!', 'exito');
-    await Promise.all([cargarCatalogos(), cargarCitas(), cargarSlotsDisponiblesUI()]);
+    await cargarCatalogos();
+    await Promise.all([cargarCitas(), cargarSlotsDisponiblesUI(), cargarNotificacionesUI()]);
   });
 }
 
 async function cancelarCita(id) {
-  if (!confirm('¿Deseas cancelar tu cita? Se aplicarán las reglas de anticipación y Créditos de Confianza.')) return;
+  if (!confirm('¿Deseas cancelar tu cita? El horario quedará liberado.')) return;
   const res = await fetch(`${API_URL}/citas/${id}/cancelar`, { method: 'PATCH' });
   const data = await res.json();
   if (!res.ok) return mostrarAlerta(data.message, 'error');
-  await Promise.all([cargarCatalogos(), cargarCitas(), cargarSlotsDisponiblesUI()]);
+  await cargarCatalogos();
+  await Promise.all([cargarCitas(), cargarSlotsDisponiblesUI()]);
   mostrarAlerta(data.avisoRegla || 'Cita cancelada.', 'exito');
-}
-
-async function cargarEstudios() {
-  const [resCat, resSol] = await Promise.all([
-    fetch(`${API_URL}/estudios/catalogo`),
-    fetch(`${API_URL}/estudios/solicitudes`),
-  ]);
-  const catalogo = resCat.ok ? await resCat.json() : [];
-  let solicitudes = resSol.ok ? await resSol.json() : [];
-  if (usuarioActual) solicitudes = solicitudes.filter((s) => s.pacienteId === usuarioActual.id);
-
-  if (document.getElementById('kpiEstudiosTotal')) {
-    document.getElementById('kpiEstudiosTotal').textContent = solicitudes.length;
-  }
-
-  // Inyectar formulario de Solicitud de Análisis con Cita Automática (CU-09 / CU-15) en #vistaEstudios si no existe
-  const secEstudios = document.getElementById('vistaEstudios');
-  if (secEstudios && !document.getElementById('cardSolicitarAnalisisPaciente')) {
-    secEstudios.classList.add('bento-grid');
-    const cardForm = document.createElement('div');
-    cardForm.id = 'cardSolicitarAnalisisPaciente';
-    cardForm.className = 'glass-card';
-    const hoy = new Date();
-    const hoyLocal = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-
-    cardForm.innerHTML = `
-      <h2>🧪 Solicitar Análisis y Generar Cita (CU-09 / CU-15)</h2>
-      <form id="formAnalisisPaciente">
-        <div class="form-group">
-          <label>1. Análisis o Estudio Clínico Requerido *</label>
-          <select id="pacSelectEstudio" required></select>
-        </div>
-        <div class="form-group">
-          <label>2. Consultorio donde se tomará la muestra / estudio *</label>
-          <select id="pacEstudioConsultorio" onchange="cargarSlotsEstudioPaciente()" required></select>
-        </div>
-        <div class="form-group">
-          <label>3. Fecha Futura del Estudio *</label>
-          <input type="date" id="pacEstudioFecha" min="${hoyLocal}" value="${hoyLocal}" onchange="cargarSlotsEstudioPaciente()" required />
-        </div>
-        <div class="form-group">
-          <label>4. Bloque Horario Disponible (30 min) *</label>
-          <input type="hidden" id="pacEstudioSlotISO" required />
-          <div id="pacContenedorSlotsEstudio" class="slots-grid"></div>
-        </div>
-        <button type="submit" class="btn">Solicitar Análisis y Agendar Cita Automática</button>
-      </form>
-    `;
-    secEstudios.prepend(cardForm);
-
-    document.getElementById('formAnalisisPaciente').addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const fechaHora = document.getElementById('pacEstudioSlotISO').value;
-      if (!fechaHora) return mostrarAlerta('Selecciona un bloque de horario disponible para tu estudio.', 'error');
-
-      const consultorioId = document.getElementById('pacEstudioConsultorio').value;
-      const cons = listaConsultoriosCache.find((c) => c.id === consultorioId);
-      const docAsignado = (cons?.doctoresAsignados || [])[0];
-      if (!docAsignado) return mostrarAlerta('El consultorio elegido no tiene médico asignado.', 'error');
-
-      const resCita = await fetch(`${API_URL}/citas/agendar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pacienteId: usuarioActual.id,
-          doctorId: docAsignado.usuarioId,
-          consultorioId,
-          fechaHora,
-        }),
-      });
-      const dataCita = await resCita.json();
-      if (!resCita.ok) return mostrarAlerta(dataCita.message, 'error');
-
-      const resOrden = await fetch(`${API_URL}/estudios/solicitudes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          citaId: dataCita.id,
-          pacienteId: usuarioActual.id,
-          estudioId: document.getElementById('pacSelectEstudio').value,
-        }),
-      });
-
-      if (resOrden.ok) {
-        await Promise.all([cargarCatalogos(), cargarCitas(), cargarEstudios(), cargarSlotsEstudioPaciente()]);
-        mostrarAlerta('¡Análisis clínico solicitado y cita generada automáticamente (CU-09)!', 'exito');
-      }
-    });
-  }
-
-  const selEst = document.getElementById('pacSelectEstudio');
-  if (selEst) {
-    selEst.innerHTML = catalogo.map((e) => `<option value="${e.id}">${e.nombreEstudio} — ${e.descripcion || ''}</option>`).join('');
-  }
-  const selConEst = document.getElementById('pacEstudioConsultorio');
-  if (selConEst && selConEst.options.length === 0 && listaConsultoriosCache.length > 0) {
-    const validos = listaConsultoriosCache.filter((c) => (c.doctoresAsignados || []).length > 0);
-    selConEst.innerHTML = validos.map((c) => `<option value="${c.id}">${c.numero} - ${c.especialidad} (${c.ubicacionPiso})</option>`).join('');
-    cargarSlotsEstudioPaciente();
-  }
-
-  let mapaEstudios = {};
-  try { mapaEstudios = JSON.parse(localStorage.getItem('ebersys_estados_estudios') || '{}'); } catch {}
-
-  const tbody = document.getElementById('tablaSolicitudesEstudios');
-  if (tbody) {
-    tbody.innerHTML = solicitudes.length === 0
-      ? '<tr><td colspan="5" style="text-align:center;">No hay estudios registrados.</td></tr>'
-      : solicitudes.map((s) => {
-          const listo = mapaEstudios[s.id]?.estado === 'listo';
-          const badgeEstado = listo
-            ? `<span class="badge badge-finalizada">✅ Resultados listos</span>`
-            : `<span class="badge badge-pendiente">⏳ Pendiente de resultados</span>`;
-          return `
-            <tr>
-              <td><strong>${s.fechaSolicitud ? formatearFechaLocal(s.fechaSolicitud) : ''}</strong></td>
-              <td>${s.paciente ? `${s.paciente.usuario.nombre} ${s.paciente.usuario.apellidoPaterno}` : ''}</td>
-              <td><span class="badge badge-programada">${s.estudio ? s.estudio.nombreEstudio : ''}</span><br>${badgeEstado}</td>
-              <td>${s.estudio?.descripcion || 'Sin indicaciones'}</td>
-              <td><strong>${s.citaOrigen ? formatearFechaLocal(s.citaOrigen.fechaHora) : ''}</strong></td>
-            </tr>`;
-        }).join('');
-  }
-}
-
-async function cargarSlotsEstudioPaciente() {
-  const consultorioId = document.getElementById('pacEstudioConsultorio')?.value;
-  const fecha = document.getElementById('pacEstudioFecha')?.value;
-  const contenedor = document.getElementById('pacContenedorSlotsEstudio');
-  const inputISO = document.getElementById('pacEstudioSlotISO');
-  if (inputISO) inputISO.value = '';
-  if (!consultorioId || !fecha || !contenedor) return;
-
-  const cons = listaConsultoriosCache.find((c) => c.id === consultorioId);
-  const docId = cons?.doctoresAsignados?.[0]?.usuarioId;
-  if (!docId) return;
-
-  const res = await fetch(`${API_URL}/citas/slots-disponibles?consultorioId=${consultorioId}&doctorId=${docId}&fecha=${fecha}`);
-  const slots = await res.json();
-  if (!Array.isArray(slots) || slots.length === 0) {
-    contenedor.innerHTML = `<span style="grid-column:1/-1; color:var(--danger); font-size:0.8rem;">⚠️ Sin servicio este día.</span>`;
-    return;
-  }
-  contenedor.innerHTML = slots.map((s) =>
-    s.disponible
-      ? `<button type="button" class="slot-btn" onclick="seleccionarSlotEstudioPac('${s.fechaHoraISO}', this)">${s.hora}</button>`
-      : `<button type="button" class="slot-btn slot-ocupado" disabled>${s.hora}</button>`
-  ).join('');
-}
-
-function seleccionarSlotEstudioPac(iso, btn) {
-  document.getElementById('pacEstudioSlotISO').value = iso;
-  document.querySelectorAll('#pacContenedorSlotsEstudio .slot-btn').forEach((b) => b.classList.remove('selected'));
-  btn.classList.add('selected');
-}
-
-async function cargarRecetas() {
-  const res = await fetch(`${API_URL}/farmacia/recetas`);
-  const todas = await res.json();
-  listaRecetasCache = usuarioActual ? todas.filter((r) => r.pacienteId === usuarioActual.id) : todas;
-  renderizarTablaRecetas();
-}
-
-function renderizarTablaRecetas() {
-  const inputFiltro = document.getElementById('inputBuscarFolio');
-  if (!inputFiltro) return;
-  const filtro = inputFiltro.value.trim().toLowerCase();
-  const filtradas = listaRecetasCache.filter((r) => r.folioFisico.toLowerCase().includes(filtro));
-
-  const tbody = document.getElementById('tablaRecetas');
-  if (tbody) {
-    tbody.innerHTML = filtradas.length === 0
-      ? '<tr><td colspan="5" style="text-align:center;">No hay recetas médicas.</td></tr>'
-      : filtradas.map((r) => `
-          <tr>
-            <td><strong>${r.folioFisico}</strong><br><small>${r.fechaEmision ? r.fechaEmision.replace('T', ' ').slice(0, 16) : ''}</small></td>
-            <td>${r.paciente ? `${r.paciente.usuario.nombre} ${r.paciente.usuario.apellidoPaterno}` : ''}<br><small>${r.doctor ? `${r.doctor.usuario.nombre} ${r.doctor.usuario.apellidoPaterno}` : ''}</small></td>
-            <td>${(r.detalles || []).map((d) => `• <strong>${d.medicamento}</strong> (${d.cantidadEntregar} u.)<br><small>${d.dosis}</small>`).join('<br>')}</td>
-            <td><span class="badge badge-${r.estado}">${r.estado}</span></td>
-            <td><small>${r.estado === 'surtida' ? 'Entregada' : 'Pendiente en Farmacia'}</small></td>
-          </tr>`).join('');
-  }
 }
 
 async function cargarNotificacionesUI() {
@@ -558,16 +564,31 @@ async function cargarNotificacionesUI() {
   }
 
   panel.classList.remove('hidden');
-  document.getElementById('listaNotificacionesPaciente').innerHTML = notifs.map((n) => `
-    <div class="notif-item">
-      <div>${n.mensaje}</div>
-      <div style="margin-top:0.45rem;">
-        ${n.requiereConfirmacion && !n.doctorSustitutoId
-          ? `<button class="btn btn-sm btn-success" onclick="responderNotificacion('${n.id}', 'aceptar_nuevo_horario')">✅ Aceptar Horario</button>
-             <button class="btn btn-sm btn-warning" onclick="responderNotificacion('${n.id}', 'rechazar_nuevo_horario')">📅 Elegir otro</button>`
-          : `<button class="btn btn-sm btn-secondary" onclick="marcarNotificacionLeidaUI('${n.id}')">✓ Entendido</button>`}
-      </div>
-    </div>`).join('');
+  document.getElementById('listaNotificacionesPaciente').innerHTML = notifs.map((n) => {
+    const esCancelacionMedica = /ausencia|cancelada|reagendar/i.test(n.mensaje || '');
+    const citaRefId = n.citaId || '';
+    let botonesHtml = '';
+
+    if (n.requiereConfirmacion && !n.doctorSustitutoId) {
+      botonesHtml = `
+        <button class="btn btn-sm btn-success" onclick="responderNotificacion('${n.id}', 'aceptar_nuevo_horario')">✅ Aceptar Horario</button>
+        <button class="btn btn-sm btn-warning" onclick="responderNotificacion('${n.id}', 'rechazar_nuevo_horario', '${citaRefId}')">📅 Elegir otro</button>
+      `;
+    } else if (esCancelacionMedica) {
+      botonesHtml = `
+        <button class="btn btn-sm btn-warning" onclick="abrirModalReagendar('${n.id}', '${citaRefId}')">🔄 Reagendar ahora</button>
+        <button class="btn btn-sm btn-secondary" onclick="marcarNotificacionLeidaUI('${n.id}')">✓ Entendido</button>
+      `;
+    } else {
+      botonesHtml = `<button class="btn btn-sm btn-secondary" onclick="marcarNotificacionLeidaUI('${n.id}')">✓ Entendido</button>`;
+    }
+
+    return `
+      <div class="notif-item">
+        <div>${n.mensaje}</div>
+        <div style="margin-top:0.45rem;">${botonesHtml}</div>
+      </div>`;
+  }).join('');
 }
 
 async function marcarNotificacionLeidaUI(id) {
@@ -575,13 +596,25 @@ async function marcarNotificacionLeidaUI(id) {
   await cargarNotificacionesUI();
 }
 
-async function responderNotificacion(id, accion) {
-  await fetch(`${API_URL}/citas/notificaciones/${id}/responder`, {
+async function responderNotificacion(id, accion, citaId = '') {
+  const res = await fetch(`${API_URL}/citas/notificaciones/${id}/responder`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ accion }),
   });
-  await Promise.all([cargarCatalogos(), cargarCitas(), cargarNotificacionesUI()]);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    return mostrarAlerta(data.message || 'No se pudo procesar tu respuesta.', 'error');
+  }
+
+  await cargarCatalogos();
+  await Promise.all([cargarCitas(), cargarNotificacionesUI(), cargarSlotsDisponiblesUI()]);
+
+  if (accion === 'rechazar_nuevo_horario') {
+    abrirModalReagendar(null, citaId);
+  } else {
+    mostrarAlerta('Horario confirmado correctamente.', 'exito');
+  }
 }
 
 window.addEventListener('DOMContentLoaded', inicializarPaciente);

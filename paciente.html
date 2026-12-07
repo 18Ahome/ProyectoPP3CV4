@@ -11,59 +11,41 @@
 </head>
 <body>
 
-  <div class="dashboard-shell">
-    <!-- SIDEBAR IZQUIERDO -->
-    <aside class="sidebar">
-      <div class="sidebar-top">
-        <a href="#" class="logo-wrapper">
-          <div class="logo-container">
-            <div class="e-icon">
-              <div class="line left-line"></div>
-              <div class="line top-line"></div>
-              <div class="line mid-line"></div>
-              <div class="line bottom-line"></div>
-              <div class="hospital-details">
-                <div class="h-cross"></div>
-                <div class="h-windows"></div>
-                <div class="h-door"></div>
-              </div>
+<div class="dashboard-shell">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <a href="index.html" class="logo-wrapper">
+        <div class="logo-container">
+          <div class="e-icon">
+            <div class="line left-line"></div>
+            <div class="line top-line"></div>
+            <div class="line mid-line"></div>
+            <div class="line bottom-line"></div>
+            <div class="hospital-details">
+              <div class="h-cross"></div>
+              <div class="h-windows"></div>
+              <div class="h-door"></div>
             </div>
-            <div class="text">bersys</div>
           </div>
-        </a>
+          <div class="text">bersys</div>
+        </div>
+      </a>
 
-        <nav class="side-nav">
-          <button id="btnTabCitas" class="nav-item active" onclick="cambiarVista('citas')">
-            <span>📅 Citas Médicas</span>
-            <span class="arrow">›</span>
-          </button>
-          <button id="btnTabEstudios" class="nav-item" onclick="cambiarVista('estudios')">
-            <span>🔬 Estudios Clínicos</span>
-            <span class="arrow">›</span>
-          </button>
-          <button id="btnTabFarmacia" class="nav-item" onclick="cambiarVista('farmacia')">
-            <span>💊 Farmacia y Recetas</span>
-            <span class="arrow">›</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="sidebar-bottom">
+      <div class="topbar-right">
+        <div class="topbar-user">
+          <span class="topbar-role">👤 PACIENTE</span>
+          <span id="lblNombreUsuario" class="topbar-user-name">Cargando...</span>
+        </div>
         <button class="logout-btn" onclick="cerrarSesion()">🚪 Cerrar Sesión</button>
       </div>
-    </aside>
+    </header>
 
     <!-- ÁREA PRINCIPAL -->
     <main class="main-workspace">
       <header class="workspace-header">
         <div>
           <h1>Portal del Paciente</h1>
-          <p class="subtitle">Seguimiento de consultas, estudios y recetas médicas</p>
-        </div>
-        <div class="user-bar">
-          <span id="lblFlagsPaciente"></span>
-          <span class="badge badge-paciente">👤 PACIENTE</span>
-          <span id="lblNombreUsuario" class="user-name">Cargando...</span>
+          <p class="subtitle">Agendamiento, cancelación y reagendado de tus consultas médicas (máx. 2 activas)</p>
         </div>
       </header>
 
@@ -75,49 +57,49 @@
         <div id="listaNotificacionesPaciente"></div>
       </div>
 
-      <!-- 4 TARJETAS KPI ESTILO REFERENCIA -->
+      <!-- 4 TARJETAS KPI DE CITAS -->
       <section class="kpi-grid">
-        <div class="kpi-card kpi-lavender">
+        <div class="kpi-card kpi-cyan">
           <div class="kpi-top">
             <div class="kpi-avatar">📅</div>
             <span class="kpi-pill">Activas</span>
           </div>
           <div class="kpi-label">Citas Programadas</div>
-          <div class="kpi-value" id="kpiCitasActivas">0</div>
+          <div class="kpi-value" id="kpiCitasActivas">0 / 2</div>
         </div>
 
-        <div class="kpi-card kpi-cyan">
+        <div class="kpi-card kpi-lavender">
           <div class="kpi-top">
-            <div class="kpi-avatar">🔬</div>
-            <span class="kpi-pill">Órdenes</span>
+            <div class="kpi-avatar">✅</div>
+            <span class="kpi-pill">Historial</span>
           </div>
-          <div class="kpi-label">Estudios Solicitados</div>
-          <div class="kpi-value" id="kpiEstudiosTotal">0</div>
+          <div class="kpi-label">Consultas Finalizadas</div>
+          <div class="kpi-value" id="kpiCitasFinalizadas">0</div>
         </div>
 
         <div class="kpi-card kpi-purple">
           <div class="kpi-top">
-            <div class="kpi-avatar">⚠️</div>
-            <span class="kpi-pill">1-24h</span>
+            <div class="kpi-avatar">🔄</div>
+            <span class="kpi-pill">Ausencia</span>
           </div>
-          <div class="kpi-label">Reincidencias</div>
-          <div class="kpi-value" id="kpiReincidencias">0</div>
+          <div class="kpi-label">Por Reagendar</div>
+          <div class="kpi-value" id="kpiPorReagendar">0</div>
         </div>
 
         <div class="kpi-card kpi-pink">
           <div class="kpi-top">
-            <div class="kpi-avatar">🚫</div>
-            <span class="kpi-pill">&lt;1h</span>
+            <div class="kpi-avatar">❌</div>
+            <span class="kpi-pill">Historial</span>
           </div>
-          <div class="kpi-label">Sanciones / Faltas</div>
-          <div class="kpi-value" id="kpiSanciones">0</div>
+          <div class="kpi-label">Canceladas / Faltas</div>
+          <div class="kpi-value" id="kpiCitasCanceladas">0</div>
         </div>
       </section>
 
-      <!-- VISTA 1: CITAS MÉDICAS -->
+      <!-- VISTA ÚNICA: CITAS MÉDICAS -->
       <section id="vistaCitas" class="bento-grid">
-        <div class="glass-card">
-          <h2>Agendar Nueva Cita</h2>
+        <div class="glass-card" id="cardFormCita">
+          <h2>➕ Agendar Nueva Cita</h2>
           <form id="formCita">
             <div class="form-group">
               <label>Paciente</label>
@@ -151,7 +133,7 @@
         <div class="glass-card table-wrapper">
           <h2>📅 Mis Citas Médicas</h2>
           <div class="rules-box">
-            <strong>📌 Reglas de Cancelación:</strong> &gt;24h Liberación total | 1-24h Flag Reincidencia | &lt;1h Sanción/Inasistencia.
+            <strong>📌 Reglas de Atención:</strong> Puedes reagendar citas activas con &gt;24h de anticipación. Si tu médico cancela por ausencia, puedes elegir un nuevo horario dentro de la misma especialidad.
           </div>
           <table>
             <thead>
@@ -160,7 +142,7 @@
                 <th>Paciente</th>
                 <th>Doctor / Consultorio</th>
                 <th>Estado / Detalle</th>
-                <th>Diagnóstico (CU-06)</th>
+                <th>Diagnóstico / Notas</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -168,49 +150,57 @@
           </table>
         </div>
       </section>
-
-      <!-- VISTA 2: ESTUDIOS CLÍNICOS -->
-      <section id="vistaEstudios" class="hidden">
-        <div class="glass-card table-wrapper">
-          <h2>🔬 Mis Estudios Clínicos Solicitados (CU-09)</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha Solicitud</th>
-                <th>Paciente</th>
-                <th>Estudio Solicitado</th>
-                <th>Indicaciones</th>
-                <th>Cita Origen / Diagnóstico</th>
-              </tr>
-            </thead>
-            <tbody id="tablaSolicitudesEstudios"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- VISTA 3: FARMACIA Y RECETAS -->
-      <section id="vistaFarmacia" class="hidden">
-        <div class="glass-card table-wrapper">
-          <div class="card-header-flex">
-            <h2>💊 Mis Recetas Médicas</h2>
-            <input type="text" id="inputBuscarFolio" placeholder="🔍 Buscar por Folio Físico..." oninput="renderizarTablaRecetas()" style="max-width: 260px;" />
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Folio Físico / Emisión</th>
-                <th>Paciente / Médico</th>
-                <th>Medicamentos y Dosis</th>
-                <th>Estado</th>
-                <th>Estado Entrega</th>
-              </tr>
-            </thead>
-            <tbody id="tablaRecetas"></tbody>
-          </table>
-        </div>
-      </section>
     </main>
   </div>
+
+  <!-- MODAL DEDICADO DE REAGENDADO (ACTIVA >24H O AUSENCIA MÉDICA) -->
+  <dialog id="modalReagendarCita" class="modal-reagendar">
+    <div id="modalReagendarHeader" class="modal-reagendar-header modo-paciente">
+      <span id="modalReagendarBadge" class="badge badge-doctor">📅 Reagendado</span>
+      <h2 id="tituloModalReagendar">Reagendar Cita Médica</h2>
+    </div>
+
+    <div id="resumenCitaOriginal" class="cita-origen-resumen"></div>
+
+    <form id="formReagendarCita">
+      <input type="hidden" id="reagCitaId" />
+      <input type="hidden" id="reagNotifId" />
+
+      <div class="form-group">
+        <label>Especialidad (Bloqueada a la cita original)</label>
+        <input type="text" id="reagEspecialidadFija" readonly style="background: var(--bg-soft); font-weight: 700; color: var(--secondary);" />
+      </div>
+
+      <div class="form-group">
+        <label>1. Consultorio (Solo de esta especialidad) *</label>
+        <select id="reagSelectConsultorio" onchange="actualizarDoctoresModalReagendar()" required></select>
+      </div>
+
+      <div id="reagInfoConsultorio" class="info-horario-box"></div>
+
+      <div class="form-group">
+        <label>2. Médico de la misma especialidad *</label>
+        <select id="reagSelectDoctor" onchange="cargarSlotsModalReagendar()" required></select>
+      </div>
+
+      <div class="form-group">
+        <label>3. Nueva Fecha *</label>
+        <input type="date" id="reagInputFecha" onchange="cargarSlotsModalReagendar()" required />
+      </div>
+
+      <div class="form-group">
+        <label>4. Nuevo Bloque de Horario Disponible (30 min) *</label>
+        <input type="hidden" id="reagSlotSeleccionado" required />
+        <div id="reagContenedorSlots" class="slots-grid"></div>
+        <small class="legend-text">🟢 Disponible | 🔴 Ocupado | 🟣 Bloqueado | ⚪ Hora pasada</small>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="cerrarModalReagendar()">Cancelar</button>
+        <button type="submit" id="btnConfirmarReagendar" class="btn btn-sm btn-success">Confirmar Nuevo Horario</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="paciente.js"></script>
 </body>

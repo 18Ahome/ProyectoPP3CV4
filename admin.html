@@ -11,62 +11,41 @@
 </head>
 <body>
 
-  <div class="dashboard-shell">
-    <!-- SIDEBAR IZQUIERDO -->
-    <aside class="sidebar">
-      <div class="sidebar-top">
-        <a href="#" class="logo-wrapper">
-          <div class="logo-container">
-            <div class="e-icon">
-              <div class="line left-line"></div>
-              <div class="line top-line"></div>
-              <div class="line mid-line"></div>
-              <div class="line bottom-line"></div>
-              <div class="hospital-details">
-                <div class="h-cross"></div>
-                <div class="h-windows"></div>
-                <div class="h-door"></div>
-              </div>
+<div class="dashboard-shell">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <a href="index.html" class="logo-wrapper">
+        <div class="logo-container">
+          <div class="e-icon">
+            <div class="line left-line"></div>
+            <div class="line top-line"></div>
+            <div class="line mid-line"></div>
+            <div class="line bottom-line"></div>
+            <div class="hospital-details">
+              <div class="h-cross"></div>
+              <div class="h-windows"></div>
+              <div class="h-door"></div>
             </div>
-            <div class="text">bersys</div>
           </div>
-        </a>
+          <div class="text">bersys</div>
+        </div>
+      </a>
 
-        <nav class="side-nav">
-          <button id="btnTabCatalogos" class="nav-item active" onclick="cambiarVista('catalogos')">
-            <span>➕ Panel Admin y RH</span>
-            <span class="arrow">›</span>
-          </button>
-          <button id="btnTabCitas" class="nav-item" onclick="cambiarVista('citas')">
-            <span>📅 Citas Médicas</span>
-            <span class="arrow">›</span>
-          </button>
-          <button id="btnTabEstudios" class="nav-item" onclick="cambiarVista('estudios')">
-            <span>🔬 Estudios Clínicos</span>
-            <span class="arrow">›</span>
-          </button>
-          <button id="btnTabFarmacia" class="nav-item" onclick="cambiarVista('farmacia')">
-            <span>💊 Farmacia y Recetas</span>
-            <span class="arrow">›</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="sidebar-bottom">
+      <div class="topbar-right">
+        <div class="topbar-user">
+          <span class="topbar-role">👑 ADMIN / RH</span>
+          <span id="lblNombreUsuario" class="topbar-user-name">Administración Ebersys</span>
+        </div>
         <button class="logout-btn" onclick="cerrarSesion()">🚪 Cerrar Sesión</button>
       </div>
-    </aside>
+    </header>
 
     <!-- ÁREA PRINCIPAL -->
     <main class="main-workspace">
       <header class="workspace-header">
         <div>
           <h1>Panel de Administración y Recursos Humanos</h1>
-          <p class="subtitle">Altas de personal, consultorios, catálogos oficiales y tickets de soporte médico</p>
-        </div>
-        <div class="user-bar">
-          <span class="badge badge-admin">👑 ADMINISTRADOR / RH</span>
-          <span id="lblNombreUsuario" class="user-name">Yunne Díaz</span>
+          <p class="subtitle">Altas de personal, consultorios y catálogo oficial de especialidades</p>
         </div>
       </header>
 
@@ -77,7 +56,7 @@
         <div class="kpi-card kpi-lavender">
           <div class="kpi-top">
             <div class="kpi-avatar">👤</div>
-            <span class="kpi-pill">CU-01</span>
+            <span class="kpi-pill">Directorio</span>
           </div>
           <div class="kpi-label">Pacientes Registrados</div>
           <div class="kpi-value" id="kpiTotalPacientes">0</div>
@@ -86,7 +65,7 @@
         <div class="kpi-card kpi-cyan">
           <div class="kpi-top">
             <div class="kpi-avatar">🩺</div>
-            <span class="kpi-pill">CU-03</span>
+            <span class="kpi-pill">Plantilla</span>
           </div>
           <div class="kpi-label">Médicos en Plantilla</div>
           <div class="kpi-value" id="kpiTotalDoctores">0</div>
@@ -95,7 +74,7 @@
         <div class="kpi-card kpi-purple">
           <div class="kpi-top">
             <div class="kpi-avatar">🚪</div>
-            <span class="kpi-pill">CU-02</span>
+            <span class="kpi-pill">Agenda</span>
           </div>
           <div class="kpi-label">Consultorios Activos</div>
           <div class="kpi-value" id="kpiTotalConsultorios">0</div>
@@ -109,14 +88,6 @@
           <div class="kpi-label">Especialidades Activas</div>
           <div class="kpi-value" id="kpiTotalEspecialidades">0</div>
         </div>
-
-        <div class="kpi-card kpi-cyan">
-          <div class="kpi-top">
-            <div class="kpi-avatar">💳</div>
-          </div>
-          <div class="kpi-label">Créditos de Confianza</div>
-          <div class="kpi-value" id="kpiCreditos">100</div>
-        </div>
       </section>
 
       <!-- VISTA CATÁLOGOS / ADMIN Y RH -->
@@ -124,7 +95,7 @@
         <div class="admin-grid-3">
           <!-- ALTA DE PACIENTE -->
           <div class="glass-card">
-            <h2>👤 Registrar Paciente (CU-01)</h2>
+            <h2>👤 Registrar Paciente</h2>
             <form id="formPaciente">
               <div class="form-group">
                 <label>Nombre(s) (Solo letras) *</label>
@@ -159,7 +130,7 @@
 
           <!-- ALTA DE MÉDICO -->
           <div class="glass-card">
-            <h2><span>🩺 Alta de Médico (CU-03)</span><span class="badge badge-admin">SOLO ADMIN / RH</span></h2>
+            <h2><span>🩺 Alta de Médico</span><span class="badge badge-admin">SOLO ADMIN / RH</span></h2>
             <form id="formDoctor">
               <div class="form-group">
                 <label>Título y Nombre(s) *</label>
@@ -192,17 +163,13 @@
                 <div class="form-group"><label>Inicio de Turno *</label><input type="time" id="docHoraInicio" value="08:00" required /></div>
                 <div class="form-group"><label>Fin de Turno (Mín. 4h) *</label><input type="time" id="docHoraFin" value="16:00" required /></div>
               </div>
-              <div class="input-row">
-                <div class="form-group"><label>Turno Inicio *</label><input type="time" id="docHoraInicio" value="08:00" required /></div>
-                <div class="form-group"><label>Turno Fin *</label><input type="time" id="docHoraFin" value="16:00" required /></div>
-              </div>
               <button type="submit" class="btn">Registrar Médico (RH)</button>
             </form>
           </div>
 
-          <!-- ALTA DE CONSULTORIO (MÉDICOS AGRUPADOS Y MÍNIMO 4 HORAS) -->
+          <!-- ALTA DE CONSULTORIO -->
           <div class="glass-card">
-            <h2><span>🚪 Alta de Consultorio (CU-02)</span><span class="badge badge-admin">SOLO ADMIN</span></h2>
+            <h2><span>🚪 Alta de Consultorio</span><span class="badge badge-admin">SOLO ADMIN</span></h2>
             <form id="formConsultorio">
               <div class="input-row">
                 <div class="form-group"><label>Piso (1-9) *</label><input type="number" id="conPisoNum" min="1" max="9" value="1" oninput="actualizarPreviewConsultorio()" required /></div>
@@ -244,25 +211,8 @@
           </div>
         </div>
 
-        <!-- SEGUNDA FILA: FARMACIA Y LISTA OFICIAL DE ESPECIALIDADES -->
-        <div class="admin-grid-3" style="margin-top:1.5rem;">
-          <div class="glass-card">
-            <h2><span>💊 Alta Personal Farmacia</span><span class="badge badge-admin">ADMIN / RH</span></h2>
-            <form id="formEmpleadoFarmacia">
-              <div class="form-group"><label>Nombre(s) *</label><input type="text" id="farNombre" oninput="soloLetras(this)" required /></div>
-              <div class="input-row">
-                <div class="form-group"><label>Apellido Paterno *</label><input type="text" id="farPaterno" oninput="soloLetras(this)" required /></div>
-                <div class="form-group"><label>Apellido Materno</label><input type="text" id="farMaterno" oninput="soloLetras(this)" /></div>
-              </div>
-              <div class="input-row">
-                <div class="form-group"><label>Correo Institucional *</label><input type="email" id="farCorreo" required /></div>
-                <div class="form-group"><label>Contraseña *</label><input type="password" id="farPassword" value="123456" required /></div>
-              </div>
-              <button type="submit" class="btn">Registrar Personal de Farmacia</button>
-            </form>
-          </div>
-
-          <!-- SELECCIÓN DESDE LISTA OFICIAL DE ESPECIALIDADES (YA NO SE ESCRIBE) -->
+        <!-- SEGUNDA FILA: LISTA OFICIAL DE ESPECIALIDADES -->
+        <div class="admin-grid-2" style="margin-top:1.5rem;">
           <div class="glass-card">
             <h2><span>🏷️ Activar Especialidad Oficial</span><span class="badge badge-admin">SOLO ADMIN</span></h2>
             <form id="formEspecialidad">
@@ -286,31 +236,7 @@
           </div>
         </div>
 
-        <!-- TERCERA FILA: BANDEJA DE TICKETS DE SOPORTE MÉDICO (CÉDULAS Y NÚM. EMPLEADO) -->
-        <div class="glass-card table-wrapper" style="margin-top:1.5rem;">
-          <h2>
-            <span>🛠️ Tickets de Soporte Técnico Médico (Cambio de Cédulas y Núm. Empleado)</span>
-            <span class="badge badge-admin">AUTORIZACIÓN ADMIN</span>
-          </h2>
-          <p class="helper-text" style="margin-bottom: 0.9rem;">
-            El Número de Empleado y las Cédulas están protegidos. Solo pueden modificarse aprobando un ticket levantado por el médico titular.
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Médico Solicitante</th>
-                <th>Motivo del Ticket</th>
-                <th>Cambios Solicitados</th>
-                <th>Estado</th>
-                <th>Acción Admin</th>
-              </tr>
-            </thead>
-            <tbody id="tablaTicketsAdmin"></tbody>
-          </table>
-        </div>
-
-        <!-- CUARTA FILA: DIRECTORIOS DE PACIENTES (SOLO LECTURA) Y MÉDICOS -->
+        <!-- TERCERA FILA: DIRECTORIOS DE PACIENTES Y MÉDICOS -->
         <div class="admin-grid-2" style="margin-top:1.5rem;">
           <div class="glass-card table-wrapper">
             <h2>👤 Pacientes Registrados (Datos Protegidos)</h2>
@@ -329,7 +255,7 @@
           </div>
         </div>
 
-        <!-- QUINTA FILA: DIRECTORIO DE CONSULTORIOS -->
+        <!-- CUARTA FILA: DIRECTORIO DE CONSULTORIOS -->
         <div class="glass-card table-wrapper" style="margin-top:1.5rem;">
           <h2><span>🏥 Directorio de Consultorios por Especialidad y Horarios</span><span class="badge badge-admin">SOLO ADMIN</span></h2>
           <table>
@@ -337,41 +263,6 @@
             <tbody id="tablaDirectorioConsultorios"></tbody>
           </table>
         </div>
-      </section>
-
-      <!-- VISTAS COMPLEMENTARIAS DEL ADMIN -->
-      <section id="vistaCitas" class="glass-card table-wrapper hidden">
-        <h2>📅 Control Global de Citas del Hospital</h2>
-        <table>
-          <thead><tr><th>Fecha y Hora</th><th>Paciente</th><th>Doctor / Consultorio</th><th>Estado</th><th>Diagnóstico</th></tr></thead>
-          <tbody id="tablaCitas"></tbody>
-        </table>
-      </section>
-
-      <section id="vistaEstudios" class="bento-grid hidden">
-        <div class="glass-card">
-          <h2>🧪 Nuevo Estudio al Catálogo</h2>
-          <form id="formCatalogoEstudio">
-            <div class="form-group"><label>Nombre del Estudio *</label><input type="text" id="estNombre" required /></div>
-            <div class="form-group"><label>Descripción / Indicaciones</label><input type="text" id="estDescripcion" /></div>
-            <button type="submit" class="btn btn-success">Agregar al Catálogo</button>
-          </form>
-        </div>
-        <div class="glass-card table-wrapper">
-          <h2>🔬 Historial Global de Estudios Solicitados</h2>
-          <table>
-            <thead><tr><th>Fecha</th><th>Paciente</th><th>Estudio</th><th>Indicaciones</th></tr></thead>
-            <tbody id="tablaSolicitudesEstudios"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="vistaFarmacia" class="glass-card table-wrapper hidden">
-        <h2>💊 Control y Surtido Global de Recetas (CU-13)</h2>
-        <table>
-          <thead><tr><th>Folio / Fecha</th><th>Paciente / Médico</th><th>Medicamentos</th><th>Estado</th><th>Acción</th></tr></thead>
-          <tbody id="tablaRecetas"></tbody>
-        </table>
       </section>
     </main>
   </div>
@@ -392,7 +283,7 @@
     </form>
   </dialog>
 
-  <!-- MODAL EDITAR MÉDICO (NOMBRE, EMPLEADO Y CÉDULAS BLOQUEADOS PARA EL ADMIN) -->
+  <!-- MODAL EDITAR MÉDICO -->
   <dialog id="modalEditarDoctor">
     <h2>✏️ Modificar Datos Administrativos del Médico</h2>
     <form id="formEditarDoctor">
@@ -416,15 +307,15 @@
         <input type="email" id="editDocCorreo" required />
       </div>
       <div class="input-row">
-        <div class="form-group"><label>Núm. Empleado (🔒 Requiere Ticket)</label><input type="text" id="editDocEmpleado" readonly /></div>
-        <div class="form-group"><label>Céd. Profesional (🔒 Requiere Ticket)</label><input type="text" id="editDocCedula" readonly /></div>
+        <div class="form-group"><label>Núm. Empleado (🔒 Protegido)</label><input type="text" id="editDocEmpleado" readonly /></div>
+        <div class="form-group"><label>Céd. Profesional (🔒 Protegida)</label><input type="text" id="editDocCedula" readonly /></div>
       </div>
       <div class="form-group">
-        <label>Céd. Especialidad (🔒 Requiere Ticket)</label>
+        <label>Céd. Especialidad (🔒 Protegida)</label>
         <input type="text" id="editDocCedulaEsp" readonly />
       </div>
       <small style="color: var(--secondary); display: block; margin-bottom: 0.85rem; font-size: 0.78rem; font-weight: 600;">
-        🔒 El Nombre no es modificable. El Número de Empleado y las Cédulas solo se actualizan cuando el médico levanta un Ticket de Soporte Técnico.
+        🔒 El nombre, número de empleado y cédulas son campos protegidos de solo lectura.
       </small>
       <div class="form-group">
         <label>Especialidad Médica *</label>
